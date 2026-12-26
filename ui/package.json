@@ -10,7 +10,8 @@
     "deploy:xpanel": "npm run archive && ch5-cli deploy -H $PROCESSOR_HOST -t web -p dist/desk-panel.ch5z"
   },
   "dependencies": {
-    "@crestron/ch5-crcomlib": "2.21.0"
+    "@crestron/ch5-crcomlib": "2.21.0",
+    "@crestron/ch5-webxpanel": "2.8.0"
   },
   "devDependencies": {
     "@crestron/ch5-utilities-cli": "2.19.0"

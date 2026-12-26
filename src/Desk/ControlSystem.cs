@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Crestron.SimplSharp;
 using Crestron.SimplSharpPro;
 using Crestron.SimplSharpPro.CrestronThread;
@@ -12,12 +13,13 @@ namespace Desk
         // ---- Site settings: change these to match your hardware ----
         private const int SwitcherComPort = 1;      // processor COM port the Extron is wired to (RMC4: COM 1)
         private const int UsbInputCount = 2;       // SW2 USB = 2, SW4 USB = 4
-        private const uint PanelIpId = 0x03;        // must match the IP table entry on the processor
+        private const uint PanelIpId = 0x03;        // TSW-1070; must match the IP table entry on the processor
+        private const uint XpanelIpId = 0x04;       // web XPanel; must match XPANEL_IP_ID in ui/src/xpanel.js
         private static readonly string[] InputNames = { "Computer 1", "Computer 2", "Input 3", "Input 4" };
         // ------------------------------------------------------------
 
         private ExtronSwUsb _switcher;
-        private BasicTriList _panel;
+        private readonly List<BasicTriList> _panels = new List<BasicTriList>();
 
         public ControlSystem() : base()
         {
@@ -37,7 +39,10 @@ namespace Desk
             try
             {
                 SetUpSwitcher();
-                SetUpPanel();
+                // TSW-1070 running the CH5 project. Swap the class for another model, e.g. Tsw770, Ts1070.
+                SetUpPanel(new Tsw1070(PanelIpId, this));
+                // The same CH5 project opened in a browser from the processor.
+                SetUpPanel(new XpanelForHtml5(XpanelIpId, this));
                 CrestronConsole.AddNewConsoleCommand(ConsoleSelect, "usbselect", "Select an Extron USB input: usbselect <0-4>", ConsoleAccessLevelEnum.AccessOperator);
             }
             catch (Exception e)
@@ -62,16 +67,15 @@ namespace Desk
             _switcher.Initialize();
         }
 
-        private void SetUpPanel()
+        private void SetUpPanel(BasicTriList panel)
         {
-            // TSW-1070 running the CH5 project. Swap the class for another model, e.g. Tsw770, Ts1070.
-            // For browser testing, use: new XpanelForHtml5(PanelIpId, this)
-            _panel = new Tsw1070(PanelIpId, this);
-            _panel.SigChange += OnPanelSigChange;
-            _panel.OnlineStatusChange += OnPanelOnline;
+            panel.SigChange += OnPanelSigChange;
+            panel.OnlineStatusChange += OnPanelOnline;
 
-            if (_panel.Register() != eDeviceRegistrationUnRegistrationResponse.Success)
-                ErrorLog.Error("Panel at IP-ID {0:X2} did not register: {1}", PanelIpId, _panel.RegistrationFailureReason);
+            if (panel.Register() != eDeviceRegistrationUnRegistrationResponse.Success)
+                ErrorLog.Error("Panel at IP-ID {0:X2} did not register: {1}", panel.ID, panel.RegistrationFailureReason);
+            else
+                _panels.Add(panel);
         }
 
         private void OnPanelOnline(GenericBase device, OnlineOfflineEventArgs args)
@@ -95,7 +99,7 @@ namespace Desk
                 _switcher.Refresh();
         }
 
-        /// <summary>Send everything the panel shows, for when it comes online after the switcher did.</summary>
+        /// <summary>Send everything the panels show, for when one comes online after the switcher did.</summary>
         private void PushAllToPanel()
         {
             SetUShort(Joins.InputCount, UsbInputCount);
@@ -122,17 +126,17 @@ namespace Desk
 
         private void SetBool(uint join, bool value)
         {
-            if (_panel != null) _panel.BooleanInput[join].BoolValue = value;
+            foreach (var panel in _panels) panel.BooleanInput[join].BoolValue = value;
         }
 
         private void SetUShort(uint join, ushort value)
         {
-            if (_panel != null) _panel.UShortInput[join].UShortValue = value;
+            foreach (var panel in _panels) panel.UShortInput[join].UShortValue = value;
         }
 
         private void SetString(uint join, string value)
         {
-            if (_panel != null) _panel.StringInput[join].StringValue = value ?? "";
+            foreach (var panel in _panels) panel.StringInput[join].StringValue = value ?? "";
         }
 
         private void ConsoleSelect(string args)

@@ -21,10 +21,11 @@ Edit the constants at the top of `src/Desk/ControlSystem.cs`:
 - `SwitcherComPort`: processor COM port the Extron is wired to (the RMC4 has one: COM 1)
 - `UsbInputCount`: 2 for SW2 USB, 4 for SW4 USB
 - `PanelIpId`: the panel's IP-ID (default 03)
+- `XpanelIpId`: the web XPanel's IP-ID (default 04)
 - `InputNames`: labels shown on the buttons
 
-The panel class is `Tsw1070`. For another model change it in `SetUpPanel()` (for example
-`Tsw770`, `Ts1070`), or use `XpanelForHtml5` to test in a browser.
+The panel class is `Tsw1070`. For another model change it in `InitializeSystem()` (for example
+`Tsw770`, `Ts1070`).
 
 ## Wiring
 
@@ -46,6 +47,9 @@ cd ui && npm install && npm run archive         # -> ui/dist/desk-panel.ch5z
 - Panel: `PANEL_HOST=<panel ip> npm run deploy` (in `ui/`), or load the .ch5z with Toolbox.
   Set the panel's control system to the processor's IP address, IP-ID 03.
 - In the processor's IP table, add IP-ID 03 for the panel.
+- Web XPanel: `PROCESSOR_HOST=<processor ip> npm run deploy:xpanel` (in `ui/`) loads the same
+  .ch5z onto the processor, which serves it to browsers. It connects as IP-ID 04
+  (`XpanelIpId` in `ControlSystem.cs`, `XPANEL_IP_ID` in `ui/src/xpanel.js`).
 
 Test the RS-232 link from the processor console: `usbselect 2`.
 
