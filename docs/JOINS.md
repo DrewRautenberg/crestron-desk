@@ -19,6 +19,9 @@ the Extron USB and both monitor switchers to it.
 | Digital | 35    | panel → program  | Press: route nothing to the left monitor                 |
 | Digital | 41–44 | panel → program  | Press: route HDMI input N to the right monitor           |
 | Digital | 45    | panel → program  | Press: route nothing to the right monitor                |
+| Digital | 50    | panel → program  | Press: turn switching on docking on or off               |
+| Digital | 50    | program → panel  | Switching on docking is on                               |
+| Digital | 51–54 | program → panel  | Source N has a video signal (on either monitor switcher) |
 | Analog  | 1     | program → panel  | Current USB input (0 = none)                             |
 | Analog  | 2     | program → panel  | Number of sources                                        |
 | Analog  | 3     | program → panel  | HDMI input on the left monitor (0 = none)                |

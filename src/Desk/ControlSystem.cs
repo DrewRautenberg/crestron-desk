@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Crestron.SimplSharp;
 using Crestron.SimplSharpPro;
 using Crestron.SimplSharpPro.CrestronThread;
@@ -24,10 +25,12 @@ namespace Desk
 
         // The computers on the desk: which Extron USB input and which HDMI input (on both
         // video switchers) each one is plugged into. One panel button per source, at most 4.
+        // autoSelect: switch to it when its video signal appears (the laptop docks), and back to the
+        // first other source when it goes. Can be turned off on the panel's settings page.
         private static readonly Source[] Sources =
         {
             new Source("Desktop", usbInput: 1, hdmiInput: 1),
-            new Source("Laptop dock", usbInput: 2, hdmiInput: 2),
+            new Source("Laptop dock", usbInput: 2, hdmiInput: 2, autoSelect: true),
         };
         // ------------------------------------------------------------
 
@@ -35,6 +38,7 @@ namespace Desk
         private HdmiSwitcher _leftVideo;
         private HdmiSwitcher _rightVideo;
         private DeskRouter _router;
+        private SignalWatcher _signals;
         private readonly List<BasicTriList> _panels = new List<BasicTriList>();
 
         public ControlSystem() : base()
@@ -55,9 +59,11 @@ namespace Desk
             try
             {
                 SetUpSwitcher();
-                _leftVideo = SetUpVideo("Left monitor switcher", LeftVideoIpId, LeftVideoAddress, Joins.LeftVideoOnline, Joins.LeftVideoInput);
-                _rightVideo = SetUpVideo("Right monitor switcher", RightVideoIpId, RightVideoAddress, Joins.RightVideoOnline, Joins.RightVideoInput);
-                _router = new DeskRouter(Sources, _switcher, _leftVideo, _rightVideo);
+                _signals = new SignalWatcher(2, new CrestronTimers());
+                _leftVideo = SetUpVideo(0, "Left monitor switcher", LeftVideoIpId, LeftVideoAddress, Joins.LeftVideoOnline, Joins.LeftVideoInput);
+                _rightVideo = SetUpVideo(1, "Right monitor switcher", RightVideoIpId, RightVideoAddress, Joins.RightVideoOnline, Joins.RightVideoInput);
+                _router = new DeskRouter(Sources, _switcher, _leftVideo, _rightVideo) { AutoSwitch = LoadAutoSwitch() };
+                _signals.SignalChanged += OnSignalChanged;
 
                 // Start talking to the switchers only once the router exists to handle what they report.
                 _switcher?.Initialize();
@@ -98,9 +104,12 @@ namespace Desk
             _switcher.FirmwareChanged += version => SetString(Joins.FirmwareVersion, version);
         }
 
-        private HdmiSwitcher SetUpVideo(string name, uint ipId, string address, uint onlineJoin, uint inputJoin)
+        private HdmiSwitcher SetUpVideo(int index, string name, uint ipId, string address, uint onlineJoin, uint inputJoin)
         {
             var video = new HdmiSwitcher(name, ipId, address, this);
+            // Raised before the switcher reports its signals, so the watcher takes those as its starting state.
+            video.OnlineChanged += online => _signals.SwitcherOnline(index, online);
+            video.SignalChanged += (input, detected) => _signals.Report(index, input, detected);
             video.OnlineChanged += online =>
             {
                 SetBool(onlineJoin, online);
@@ -147,6 +156,8 @@ namespace Desk
                 _router.SelectNone();
             else if (join == Joins.Refresh)
                 _switcher?.Refresh();
+            else if (join == Joins.AutoSwitchToggle)
+                SetAutoSwitch(!_router.AutoSwitch);
             else if (Joins.TryManualVideo(join, Joins.LeftVideoSelectBase, Joins.LeftVideoNone, out int left))
                 _leftVideo?.SelectInput(left);
             else if (Joins.TryManualVideo(join, Joins.RightVideoSelectBase, Joins.RightVideoNone, out int right))
@@ -162,6 +173,8 @@ namespace Desk
             for (int n = 1; n <= Joins.VideoInputCount; n++)
                 SetString(Joins.HdmiInputNameBase + (uint)(n - 1), _router.FindSourceByHdmi(n)?.Name ?? "");
 
+            SetBool(Joins.AutoSwitchOn, _router.AutoSwitch);
+            PushSignals();
             PushVideo(_leftVideo, Joins.LeftVideoOnline, Joins.LeftVideoInput);
             PushVideo(_rightVideo, Joins.RightVideoOnline, Joins.RightVideoInput);
             UpdateSourceFeedback();
@@ -175,6 +188,75 @@ namespace Desk
             SetBool(Joins.SwitcherOnline, _switcher.IsOnline);
             SetString(Joins.FirmwareVersion, _switcher.FirmwareVersion);
             SetString(Joins.StatusText, _switcher.IsOnline ? "Switcher online" : "Waiting for switcher...");
+        }
+
+        // ---- Switching on docking ----
+
+        private void OnSignalChanged(int hdmiInput, bool present, bool real)
+        {
+            PushSignals();
+            if (real)
+            {
+                _router.OnSignal(hdmiInput, present);
+                UpdateSourceFeedback();
+            }
+        }
+
+        /// <summary>Light each source's signal dot.</summary>
+        private void PushSignals()
+        {
+            for (int n = 1; n <= Sources.Length; n++)
+                SetBool(Joins.SourceSignalBase + (uint)(n - 1), _signals.HasSignal(Sources[n - 1].HdmiInput));
+        }
+
+        private void SetAutoSwitch(bool on)
+        {
+            _router.AutoSwitch = on;
+            SetBool(Joins.AutoSwitchOn, on);
+            SaveAutoSwitch(on);
+        }
+
+        // The setting is kept in a file in the processor's user folder, one per program slot, so it survives restarts.
+        private static string SettingsPath =>
+            Path.Combine(Crestron.SimplSharp.CrestronIO.Directory.GetApplicationRootDirectory(), "user",
+                $"desk-slot{InitialParametersClass.ApplicationNumber}-autoswitch.txt");
+
+        private static bool LoadAutoSwitch()
+        {
+            try
+            {
+                return !File.Exists(SettingsPath) || File.ReadAllText(SettingsPath).Trim() != "off";
+            }
+            catch (Exception e)
+            {
+                ErrorLog.Warn("Could not read {0}: {1}", SettingsPath, e.Message);
+                return true;
+            }
+        }
+
+        private static void SaveAutoSwitch(bool on)
+        {
+            try
+            {
+                File.WriteAllText(SettingsPath, on ? "on" : "off");
+            }
+            catch (Exception e)
+            {
+                ErrorLog.Warn("Could not save {0}: {1}", SettingsPath, e.Message);
+            }
+        }
+
+        /// <summary>SignalWatcher's timers, on Crestron's CTimer.</summary>
+        private sealed class CrestronTimers : ITimers
+        {
+            public IDisposable After(int milliseconds, Action action) => new TimerHandle(action, milliseconds);
+
+            private sealed class TimerHandle : IDisposable
+            {
+                private readonly CTimer _timer;
+                public TimerHandle(Action action, int ms) { _timer = new CTimer(_ => action(), ms); }
+                public void Dispose() { _timer.Stop(); _timer.Dispose(); }
+            }
         }
 
         private void PushVideo(HdmiSwitcher video, uint onlineJoin, uint inputJoin)

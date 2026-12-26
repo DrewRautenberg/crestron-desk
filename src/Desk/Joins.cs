@@ -16,6 +16,7 @@ namespace Desk
         public const uint RightVideoSelectBase = 41;
         public const uint RightVideoNone = 45;
         public const int VideoInputCount = 4;         // HD-MD4X1-4K-E
+        public const uint AutoSwitchToggle = 50;      // press: turn switching on docking on or off
 
         // Digital, processor -> panel (feedback)
         //   1..4  source N is selected
@@ -24,6 +25,9 @@ namespace Desk
         public const uint SwitcherOnline = 20;   // Extron USB switcher
         public const uint LeftVideoOnline = 21;
         public const uint RightVideoOnline = 22;
+        public const uint AutoSwitchOn = 50;     // switching on docking is on
+        //   51..54  source N has a video signal
+        public const uint SourceSignalBase = 51;
 
         // Analog, processor -> panel
         public const uint CurrentUsbInput = 1;

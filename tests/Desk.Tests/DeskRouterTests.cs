@@ -8,7 +8,7 @@ public class DeskRouterTests
     private static readonly Source[] Sources =
     {
         new Source("Desktop", usbInput: 1, hdmiInput: 1),
-        new Source("Laptop dock", usbInput: 2, hdmiInput: 2),
+        new Source("Laptop dock", usbInput: 2, hdmiInput: 2, autoSelect: true),
     };
 
     private readonly FakeUsb _usb = new FakeUsb();
@@ -216,6 +216,115 @@ public class DeskRouterTests
         _right.Show(1);
 
         Assert.False(Router().IsNoneSelected);
+    }
+
+    // ---- Switching on docking ----
+
+    [Fact]
+    public void Docking_switches_the_desk_to_the_laptop()
+    {
+        _usb.Report(1);
+        Router().OnSignal(2, present: true);
+
+        Assert.Equal(new[] { 2 }, _usb.Selected);
+        Assert.Equal(new[] { 2 }, _left.Selected);
+        Assert.Equal(new[] { 2 }, _right.Selected);
+    }
+
+    [Fact]
+    public void Docking_works_before_the_usb_switcher_has_reported()
+    {
+        Router().OnSignal(2, present: true);
+        Assert.Equal(new[] { 2 }, _usb.Selected);
+    }
+
+    [Fact]
+    public void Docking_does_nothing_when_already_on_the_laptop()
+    {
+        _usb.Report(2);
+        _left.Show(2);
+        _right.Show(2);
+        Router().OnSignal(2, present: true);
+
+        Assert.Empty(_usb.Selected);
+    }
+
+    [Fact]
+    public void Undocking_goes_back_to_the_desktop()
+    {
+        _usb.Report(2);
+        Router().OnSignal(2, present: false);
+
+        Assert.Equal(new[] { 1 }, _usb.Selected);
+        Assert.Equal(new[] { 1 }, _left.Selected);
+        Assert.Equal(new[] { 1 }, _right.Selected);
+    }
+
+    [Fact]
+    public void Undocking_leaves_the_desk_alone_when_it_is_not_on_the_laptop()
+    {
+        // e.g. someone already switched to the desktop, or chose None
+        _usb.Report(1);
+        Router().OnSignal(2, present: false);
+        _usb.Report(0);
+        Router().OnSignal(2, present: false);
+
+        Assert.Empty(_usb.Selected);
+    }
+
+    [Fact]
+    public void Undocking_waits_for_the_usb_switcher_to_have_reported()
+    {
+        Router().OnSignal(2, present: false);
+        Assert.Empty(_usb.Selected);
+    }
+
+    [Fact]
+    public void Signal_on_a_source_that_is_not_auto_select_does_nothing()
+    {
+        // The desktop waking up mustn't pull the desk away from the laptop.
+        _usb.Report(2);
+        var router = Router();
+        router.OnSignal(1, present: true);
+        router.OnSignal(1, present: false);
+        router.OnSignal(3, present: true);   // an input no source uses
+
+        Assert.Empty(_usb.Selected);
+    }
+
+    [Fact]
+    public void Auto_switch_off_ignores_docking()
+    {
+        _usb.Report(1);
+        var router = Router();
+        router.AutoSwitch = false;
+        router.OnSignal(2, present: true);
+        _usb.Report(2);
+        router.OnSignal(2, present: false);
+
+        Assert.Empty(_usb.Selected);
+    }
+
+    [Fact]
+    public void Home_is_the_first_source_that_is_not_auto_select()
+    {
+        Assert.Equal(1, Router().HomeSource());
+
+        var dockFirst = new[] { new Source("Dock", 2, 2, autoSelect: true), new Source("Desktop", 1, 1) };
+        Assert.Equal(2, new DeskRouter(dockFirst, _usb).HomeSource());
+
+        var allAuto = new[] { new Source("Dock", 2, 2, autoSelect: true) };
+        Assert.Equal(0, new DeskRouter(allAuto, _usb).HomeSource());
+    }
+
+    [Fact]
+    public void Undocking_with_no_home_source_leaves_the_desk_alone()
+    {
+        var allAuto = new[] { new Source("Dock", 2, 2, autoSelect: true) };
+        _usb.Report(2);
+        new DeskRouter(allAuto, _usb, _left, _right).OnSignal(2, present: false);
+
+        Assert.Empty(_usb.Selected);
     }
 
     // ---- Lookups ----

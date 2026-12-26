@@ -25,12 +25,15 @@ namespace Desk
         public string Name { get; }
         public int UsbInput { get; }
         public int HdmiInput { get; }
+        /// <summary>Switch to this source when its video signal appears (a laptop docking), and away when it goes.</summary>
+        public bool AutoSelect { get; }
 
-        public Source(string name, int usbInput, int hdmiInput)
+        public Source(string name, int usbInput, int hdmiInput, bool autoSelect = false)
         {
             Name = name;
             UsbInput = usbInput;
             HdmiInput = hdmiInput;
+            AutoSelect = autoSelect;
         }
     }
 
@@ -52,6 +55,9 @@ namespace Desk
         }
 
         public int SourceCount => _sources.Count;
+
+        /// <summary>Follow the auto-select sources' signals (see OnSignal). On by default.</summary>
+        public bool AutoSwitch { get; set; } = true;
         public Source GetSource(int number) => _sources[number - 1];
 
         /// <summary>Send the USB and every monitor to a source (1-based). Out of range does nothing.</summary>
@@ -105,6 +111,46 @@ namespace Desk
         /// <summary>Is nothing routed: the USB known to be on no input, and every online monitor on none?</summary>
         public bool IsNoneSelected =>
             _usb != null && _usb.InputKnown && _usb.CurrentInput == 0 && AllVideoShow(0);
+
+        /// <summary>
+        /// A video signal settled on an HDMI input (after the debounce in SignalWatcher). If an auto-select
+        /// source uses that input: signal arriving switches the desk to it, and signal leaving while the desk
+        /// is on it switches back to the home source (the first one that isn't auto-select). Home is chosen
+        /// even without signal of its own, since a sleeping desktop shows none and the keyboard wakes it.
+        /// </summary>
+        public void OnSignal(int hdmiInput, bool present)
+        {
+            if (!AutoSwitch)
+                return;
+            for (int n = 1; n <= _sources.Count; n++)
+            {
+                var source = _sources[n - 1];
+                if (!source.AutoSelect || source.HdmiInput != hdmiInput)
+                    continue;
+
+                if (present)
+                {
+                    if (!IsSourceSelected(n))
+                        SelectSource(n);
+                }
+                else if (_usb != null && _usb.InputKnown && _usb.CurrentInput == source.UsbInput)
+                {
+                    int home = HomeSource();
+                    if (home > 0)
+                        SelectSource(home);
+                }
+                return;
+            }
+        }
+
+        /// <summary>The source to fall back to: the first that isn't auto-select (1-based), or 0 if none.</summary>
+        public int HomeSource()
+        {
+            for (int n = 1; n <= _sources.Count; n++)
+                if (!_sources[n - 1].AutoSelect)
+                    return n;
+            return 0;
+        }
 
         public Source FindSourceByUsb(int usbInput) => Find(s => s.UsbInput == usbInput);
         public Source FindSourceByHdmi(int hdmiInput) => Find(s => s.HdmiInput == hdmiInput);

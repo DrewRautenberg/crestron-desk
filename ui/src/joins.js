@@ -11,6 +11,8 @@ window.JOINS = {
     leftVideoNone: 35,
     rightVideoSelectBase: 41,
     rightVideoNone: 45,
+    autoSwitch: 50,           // press: toggle switching on docking; feedback: it's on
+    sourceSignalBase: 51,     // feedback: source N has a video signal
   },
   analog: {
     currentUsbInput: 1,

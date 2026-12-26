@@ -20,7 +20,7 @@
     for (let n = 1; n <= count; n++) {
       const btn = document.createElement("button");
       btn.className = "input";
-      btn.innerHTML = `<span class="num">${n}</span><span class="name">Source ${n}</span>`;
+      btn.innerHTML = `<span class="sig" title="Video signal"></span><span class="num">${n}</span><span class="name">Source ${n}</span>`;
       btn.addEventListener("click", () => pulse(J.digital.sourceSelectBase + n - 1));
       inputsEl.appendChild(btn);
       buttons.push(btn);
@@ -48,6 +48,10 @@
     on("b", J.digital.sourceSelectBase + n - 1, (selected) => {
       const btn = buttons[n - 1];
       if (btn) btn.classList.toggle("selected", !!selected);
+    });
+    on("b", J.digital.sourceSignalBase + n - 1, (signal) => {
+      const btn = buttons[n - 1];
+      if (btn) btn.classList.toggle("signal", !!signal);
     });
     on("s", J.serial.sourceNameBase + n - 1, (name) => {
       const btn = buttons[n - 1];
@@ -134,4 +138,12 @@
   settings.addEventListener("click", touched);
 
   document.getElementById("refresh").addEventListener("click", () => pulse(J.digital.refresh));
+
+  // Switching on docking: the processor keeps the setting and reports it back.
+  const autoSwitch = document.getElementById("autoSwitch");
+  autoSwitch.addEventListener("click", () => pulse(J.digital.autoSwitch));
+  on("b", J.digital.autoSwitch, (v) => {
+    autoSwitch.classList.toggle("on", !!v);
+    autoSwitch.setAttribute("aria-checked", v ? "true" : "false");
+  });
 })();

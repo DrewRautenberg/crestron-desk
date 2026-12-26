@@ -21,6 +21,8 @@ namespace Desk
         /// <summary>Raised with the routed input (0 = none) when the switcher reports a change.</summary>
         public event Action<int> InputChanged;
         public event Action<bool> OnlineChanged;
+        /// <summary>Raised with (HDMI input, signal detected): for every input when it comes online, then on each change.</summary>
+        public event Action<int, bool> SignalChanged;
 
         public HdmiSwitcher(string name, uint ipId, string address, CrestronControlSystem controlSystem)
         {
@@ -28,6 +30,7 @@ namespace Desk
             _device = new HdMd4x14kE(ipId, address, controlSystem);
             _device.OnlineStatusChange += OnOnlineChange;
             _device.DMOutputChange += OnOutputChange;
+            _device.DMInputChange += OnInputChange;
         }
 
         public bool Register()
@@ -64,6 +67,22 @@ namespace Desk
                 UpdateCurrentInput();
             }
             OnlineChanged?.Invoke(args.DeviceOnLine);
+
+            if (args.DeviceOnLine)
+                for (uint n = 1; n <= _device.HdmiInputs.Count; n++)
+                    ReportSignal(n);
+        }
+
+        private void OnInputChange(Switch device, DMInputEventArgs args)
+        {
+            if (args.EventId == DMInputEventIds.VideoDetectedEventId)
+                ReportSignal(args.Number);
+        }
+
+        private void ReportSignal(uint input)
+        {
+            var sig = _device.HdmiInputs[input].VideoDetectedFeedback;
+            SignalChanged?.Invoke((int)input, sig != null && sig.BoolValue);
         }
 
         private void OnOutputChange(Switch device, DMOutputEventArgs args)

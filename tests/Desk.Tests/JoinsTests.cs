@@ -69,5 +69,6 @@ public class JoinsTests
         Claim(Joins.LeftVideoNone, "left none");
         for (uint n = 0; n < Joins.VideoInputCount; n++) Claim(Joins.RightVideoSelectBase + n, "right video");
         Claim(Joins.RightVideoNone, "right none");
+        Claim(Joins.AutoSwitchToggle, "auto-switch toggle");
     }
 }
