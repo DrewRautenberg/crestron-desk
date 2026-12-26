@@ -10,6 +10,12 @@ namespace Desk
         public const uint SourceSelectBase = 1;  // source N press = SourceSelectBase + N - 1
         public const uint None = 9;              // unroute the USB and both monitors
         public const uint Refresh = 10;
+        //   31..34 / 41..44  manual route: HDMI input N to the left / right monitor
+        public const uint LeftVideoSelectBase = 31;   // left HDMI input N press = base + N - 1
+        public const uint LeftVideoNone = 35;
+        public const uint RightVideoSelectBase = 41;
+        public const uint RightVideoNone = 45;
+        public const int VideoInputCount = 4;         // HD-MD4X1-4K-E
 
         // Digital, processor -> panel (feedback)
         //   1..4  source N is selected
@@ -29,5 +35,6 @@ namespace Desk
         public const uint StatusText = 1;
         public const uint FirmwareVersion = 2;
         public const uint SourceNameBase = 11;   // source N name = SourceNameBase + N - 1
+        public const uint HdmiInputNameBase = 21; // what HDMI input N is plugged into (both switchers), or ""
     }
 }

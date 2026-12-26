@@ -55,41 +55,74 @@
     });
   }
 
-  // ---- Device status, shown on the settings screen ----
-  const devices = {
-    usb: { el: document.getElementById("usbDev"), online: false, input: 0, fw: "" },
-    left: { el: document.getElementById("leftDev"), online: false, input: 0 },
-    right: { el: document.getElementById("rightDev"), online: false, input: 0 },
-  };
+  // ---- Settings page: device status and manual video routing ----
+  const VIDEO_INPUTS = 4;   // HD-MD4X1-4K-E
+  const usb = { el: document.getElementById("usbDev"), online: false, input: 0, fw: "" };
+  const monitors = [
+    { el: document.getElementById("leftDev"), online: false, input: 0,
+      joins: { online: J.digital.leftVideoOnline, input: J.analog.leftVideoInput,
+               selectBase: J.digital.leftVideoSelectBase, none: J.digital.leftVideoNone } },
+    { el: document.getElementById("rightDev"), online: false, input: 0,
+      joins: { online: J.digital.rightVideoOnline, input: J.analog.rightVideoInput,
+               selectBase: J.digital.rightVideoSelectBase, none: J.digital.rightVideoNone } },
+  ];
+
+  // One button per HDMI input, then None. Each knows the input it routes (0 = none).
+  for (const m of monitors) {
+    const routes = m.el.querySelector(".routes");
+    m.routeButtons = [];
+    for (let n = 0; n <= VIDEO_INPUTS; n++) {
+      const input = n === VIDEO_INPUTS ? 0 : n + 1;
+      const btn = document.createElement("button");
+      btn.className = "route" + (input === 0 ? " none" : "");
+      btn.innerHTML = input === 0
+        ? `<span class="num">&times;</span><span class="name">None</span>`
+        : `<span class="num">${input}</span><span class="name"></span>`;
+      btn.addEventListener("click", () => pulse(input === 0 ? m.joins.none : m.joins.selectBase + input - 1));
+      btn.dataset.input = input;
+      routes.appendChild(btn);
+      m.routeButtons.push(btn);
+    }
+  }
+
+  // Label each HDMI input with the computer plugged into it (same on both switchers).
+  for (let n = 1; n <= VIDEO_INPUTS; n++) {
+    on("s", J.serial.hdmiInputNameBase + n - 1, (name) => {
+      for (const m of monitors) m.routeButtons[n - 1].querySelector(".name").textContent = name || "HDMI " + n;
+    });
+  }
 
   function draw() {
-    const usb = devices.usb;
     usb.el.classList.toggle("online", usb.online);
     usb.el.querySelector(".dev-detail").textContent = !usb.online ? "Offline"
       : [usb.input ? "Input " + usb.input : "No input", usb.fw && "FW " + usb.fw].filter(Boolean).join(" · ");
 
-    for (const m of [devices.left, devices.right]) {
+    for (const m of monitors) {
       m.el.classList.toggle("online", m.online);
       m.el.querySelector(".dev-detail").textContent = !m.online ? "Offline" : m.input ? "HDMI " + m.input : "No input";
+      for (const btn of m.routeButtons) {
+        btn.classList.toggle("selected", m.online && Number(btn.dataset.input) === m.input);
+        btn.disabled = !m.online;
+      }
     }
 
     // Dim the sources without USB, and flag the gear when anything is offline.
     document.body.classList.toggle("offline", !usb.online);
-    const anyOffline = !usb.online || !devices.left.online || !devices.right.online;
+    const anyOffline = !usb.online || monitors.some((m) => !m.online);
     document.getElementById("openSettings").classList.toggle("warn", anyOffline);
   }
 
-  on("b", J.digital.switcherOnline, (v) => { devices.usb.online = !!v; draw(); });
-  on("n", J.analog.currentUsbInput, (v) => { devices.usb.input = v; draw(); });
-  on("s", J.serial.firmwareVersion, (v) => { devices.usb.fw = v || ""; draw(); });
-  on("b", J.digital.leftVideoOnline, (v) => { devices.left.online = !!v; draw(); });
-  on("n", J.analog.leftVideoInput, (v) => { devices.left.input = v; draw(); });
-  on("b", J.digital.rightVideoOnline, (v) => { devices.right.online = !!v; draw(); });
-  on("n", J.analog.rightVideoInput, (v) => { devices.right.input = v; draw(); });
+  on("b", J.digital.switcherOnline, (v) => { usb.online = !!v; draw(); });
+  on("n", J.analog.currentUsbInput, (v) => { usb.input = v; draw(); });
+  on("s", J.serial.firmwareVersion, (v) => { usb.fw = v || ""; draw(); });
+  for (const m of monitors) {
+    on("b", m.joins.online, (v) => { m.online = !!v; draw(); });
+    on("n", m.joins.input, (v) => { m.input = v; draw(); });
+  }
   on("s", J.serial.statusText, (t) => { document.getElementById("status").textContent = t; });
   draw();
 
-  // ---- Settings screen ----
+  // ---- Opening and closing settings ----
   const settings = document.getElementById("settings");
   const IDLE_CLOSE_MS = 60000;    // back to the sources if nobody touches the screen
   let idleTimer;
@@ -98,7 +131,7 @@
 
   document.getElementById("openSettings").addEventListener("click", () => { settings.hidden = false; touched(); });
   document.getElementById("closeSettings").addEventListener("click", closeSettings);
-  settings.addEventListener("click", (e) => { if (e.target === settings) closeSettings(); else touched(); });
+  settings.addEventListener("click", touched);
 
   document.getElementById("refresh").addEventListener("click", () => pulse(J.digital.refresh));
 })();

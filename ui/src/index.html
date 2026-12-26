@@ -20,38 +20,40 @@
     <div class="inputs" id="inputs"><!-- buttons are built in app.js from the source count --></div>
   </main>
 
-  <div class="settings" id="settings" hidden>
-    <div class="sheet" role="dialog" aria-labelledby="settingsTitle">
-      <header>
-        <h2 id="settingsTitle">Settings</h2>
-        <button class="small" id="closeSettings">Done</button>
-      </header>
+  <section class="settings" id="settings" hidden aria-labelledby="settingsTitle">
+    <header>
+      <button class="back" id="closeSettings" aria-label="Back">&lsaquo; Back</button>
+      <h1 id="settingsTitle">Settings</h1>
+    </header>
 
-      <ul class="devices">
-        <li class="device" id="usbDev">
-          <span class="dot"></span>
-          <span class="dev-name">USB switcher</span>
-          <span class="dev-detail"></span>
-        </li>
-        <li class="device" id="leftDev">
-          <span class="dot"></span>
-          <span class="dev-name">Left monitor (sw01)</span>
-          <span class="dev-detail"></span>
-        </li>
-        <li class="device" id="rightDev">
-          <span class="dot"></span>
-          <span class="dev-name">Right monitor (sw02)</span>
-          <span class="dev-detail"></span>
-        </li>
-      </ul>
-
-      <p class="status" id="status">Waiting for processor...</p>
-
-      <div class="actions">
-        <button class="small" id="refresh">Refresh USB</button>
+    <div class="panel monitor" id="leftDev">
+      <div class="row">
+        <span class="dot"></span>
+        <span class="dev-name">Left monitor <span class="muted">sw01</span></span>
+        <span class="dev-detail"></span>
       </div>
+      <div class="routes"><!-- built in app.js --></div>
     </div>
-  </div>
+
+    <div class="panel monitor" id="rightDev">
+      <div class="row">
+        <span class="dot"></span>
+        <span class="dev-name">Right monitor <span class="muted">sw02</span></span>
+        <span class="dev-detail"></span>
+      </div>
+      <div class="routes"></div>
+    </div>
+
+    <div class="panel">
+      <div class="row" id="usbDev">
+        <span class="dot"></span>
+        <span class="dev-name">USB switcher <span class="muted">Extron</span></span>
+        <span class="dev-detail"></span>
+        <button class="small" id="refresh">Refresh</button>
+      </div>
+      <p class="status" id="status">Waiting for processor...</p>
+    </div>
+  </section>
 
   <script src="webxpanel.js"></script>
   <script src="xpanel.js"></script>

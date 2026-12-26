@@ -15,6 +15,10 @@ the Extron USB and both monitor switchers to it.
 | Digital | 20    | program → panel  | Extron USB switcher is responding on RS-232              |
 | Digital | 21    | program → panel  | Left monitor switcher (sw01) is online                   |
 | Digital | 22    | program → panel  | Right monitor switcher (sw02) is online                  |
+| Digital | 31–34 | panel → program  | Press: route HDMI input N to the left monitor            |
+| Digital | 35    | panel → program  | Press: route nothing to the left monitor                 |
+| Digital | 41–44 | panel → program  | Press: route HDMI input N to the right monitor           |
+| Digital | 45    | panel → program  | Press: route nothing to the right monitor                |
 | Analog  | 1     | program → panel  | Current USB input (0 = none)                             |
 | Analog  | 2     | program → panel  | Number of sources                                        |
 | Analog  | 3     | program → panel  | HDMI input on the left monitor (0 = none)                |
@@ -22,3 +26,6 @@ the Extron USB and both monitor switchers to it.
 | Serial  | 1     | program → panel  | Status text                                              |
 | Serial  | 2     | program → panel  | USB switcher firmware version                            |
 | Serial  | 11–14 | program → panel  | Source N name                                            |
+| Serial  | 21–24 | program → panel  | Source on HDMI input N (both switchers), or empty        |
+
+The manual video buttons light from analog 3 and 4, the switchers' own route feedback.

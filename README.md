@@ -31,6 +31,10 @@ Edit the constants at the top of `src/Desk/ControlSystem.cs`:
 - `Sources`: the computers, with the Extron USB input and the HDMI input (the same on both
   switchers) each one uses, and the name shown on its button
 
+The gear in the panel's top right opens a settings page with each device's status and manual
+video routing: any HDMI input, or none, on either monitor. A manual route stays until the next
+source is selected or the USB changes.
+
 The panel's **None** button unroutes the USB and both monitors. The monitors follow the USB
 switcher: selecting an input, or none, on the Extron's front panel switches the monitors too
 (once the Extron has reported its input after startup). The program turns off each HD-MD's auto-switching so it can't change inputs by itself.

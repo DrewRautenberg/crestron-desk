@@ -79,35 +79,50 @@ body.offline .input { opacity: 0.45; }
 }
 .gear.warn .alert { display: block; }
 
-/* ---- Settings screen ---- */
+/* ---- Settings page (full screen, over the sources) ---- */
 .settings {
   position: fixed; inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex; align-items: center; justify-content: center;
+  background: var(--bg);
+  padding: 4vh 5vw;
+  display: flex; flex-direction: column; gap: 2.6vh;
 }
 .settings[hidden] { display: none; }
-.sheet {
-  width: min(80vw, 110vh);
+.settings > header { justify-content: flex-start; gap: 3vw; }
+.back {
+  background: var(--surface); border-radius: 1.2vh;
+  padding: 1.6vh 2.4vw; font-size: 3vh;
+}
+
+.panel {
   background: var(--surface);
   border-radius: 2.5vh;
-  padding: 4vh 4vw;
-  display: flex; flex-direction: column; gap: 3vh;
+  padding: 2.4vh 2.4vw;
+  display: flex; flex-direction: column; gap: 2vh;
 }
-h2 { font-size: 4vh; font-weight: 600; }
-
-.devices { list-style: none; display: flex; flex-direction: column; }
-.device {
-  display: flex; align-items: center; gap: 2vw;
-  padding: 2.4vh 0;
-  font-size: 3vh;
-  border-bottom: 0.15vh solid var(--surface-hi);
-}
-.device:last-child { border-bottom: none; }
+.monitor { flex: 1; }
+.row { display: flex; align-items: center; gap: 1.6vw; font-size: 3vh; }
 .dev-name { flex: 1; }
-.dev-detail { color: var(--muted); }
+.dev-detail, .muted { color: var(--muted); }
+.muted { font-size: 2.4vh; margin-left: 0.6vw; }
 .dot { width: 1.8vh; height: 1.8vh; border-radius: 50%; background: var(--bad); flex: none; }
-.device.online .dot { background: var(--ok); }
+.online > .dot, .online > .row > .dot { background: var(--ok); }
 
-.status { font-size: 2.6vh; color: var(--muted); }
-.actions { display: flex; gap: 1.5vw; }
+/* manual routing: HDMI 1-4, then a narrower None */
+.routes { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr) 0.6fr; gap: 1.4vw; }
+.route {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6vh;
+  background: var(--surface-hi);
+  border: 0.4vh solid transparent;
+  border-radius: 1.6vh;
+}
+.route .num { font-size: 5vh; font-weight: 700; line-height: 1; color: var(--muted); }
+.route .name { font-size: 2.4vh; }
+.route.selected { background: var(--accent); border-color: #7cb4ff; }
+.route.selected .num { color: #fff; }
+.route.none.selected { background: var(--surface-hi); border-color: var(--muted); }
+.route.none.selected .num { color: var(--text); }
+.route:disabled { opacity: 0.35; cursor: default; }
+.route:disabled:active { transform: none; }
+
+.status { font-size: 2.4vh; color: var(--muted); }
 .small { background: var(--surface-hi); border-radius: 1.2vh; padding: 1.4vh 2.4vw; font-size: 2.6vh; }

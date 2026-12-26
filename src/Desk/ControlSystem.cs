@@ -162,6 +162,14 @@ namespace Desk
             // an input no source uses: leave the monitors alone
         }
 
+        private static Source FindSourceByHdmi(int hdmiInput)
+        {
+            foreach (var source in Sources)
+                if (source.HdmiInput == hdmiInput)
+                    return source;
+            return null;
+        }
+
         private static Source FindSourceByUsb(int usbInput)
         {
             foreach (var source in Sources)
@@ -189,6 +197,22 @@ namespace Desk
                 SelectNone();
             else if (join == Joins.Refresh)
                 _switcher?.Refresh();
+            else if (ManualVideoInput(join, Joins.LeftVideoSelectBase, Joins.LeftVideoNone, out int left))
+                _leftVideo?.SelectInput(left);
+            else if (ManualVideoInput(join, Joins.RightVideoSelectBase, Joins.RightVideoNone, out int right))
+                _rightVideo?.SelectInput(right);
+        }
+
+        /// <summary>Is this join a manual video button? Gives the HDMI input it asks for (0 = none).</summary>
+        private static bool ManualVideoInput(uint join, uint selectBase, uint noneJoin, out int input)
+        {
+            input = 0;
+            if (join == noneJoin)
+                return true;
+            if (join < selectBase || join >= selectBase + Joins.VideoInputCount)
+                return false;
+            input = (int)(join - selectBase + 1);
+            return true;
         }
 
         /// <summary>Send everything the panels show, for when one comes online after the switchers did.</summary>
@@ -197,6 +221,8 @@ namespace Desk
             SetUShort(Joins.SourceCount, (ushort)Sources.Length);
             for (int i = 0; i < Sources.Length; i++)
                 SetString(Joins.SourceNameBase + (uint)i, Sources[i].Name);
+            for (int n = 1; n <= Joins.VideoInputCount; n++)
+                SetString(Joins.HdmiInputNameBase + (uint)(n - 1), FindSourceByHdmi(n)?.Name ?? "");
 
             PushVideo(_leftVideo, Joins.LeftVideoOnline, Joins.LeftVideoInput);
             PushVideo(_rightVideo, Joins.RightVideoOnline, Joins.RightVideoInput);
