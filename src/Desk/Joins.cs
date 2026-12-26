@@ -6,23 +6,27 @@ namespace Desk
     public static class Joins
     {
         // Digital, panel -> processor (button presses)
-        //   1..4  select input N
-        public const uint InputSelectBase = 1;   // input N press = InputSelectBase + N - 1
-        public const uint Disconnect = 9;        // send 0! (no input)
+        //   1..4  select source N (USB and both monitors)
+        public const uint SourceSelectBase = 1;  // source N press = SourceSelectBase + N - 1
+        public const uint Disconnect = 9;        // USB: send 0! (no input)
         public const uint Refresh = 10;
 
         // Digital, processor -> panel (feedback)
-        //   1..4  input N is selected
-        public const uint InputFeedbackBase = 1;
-        public const uint SwitcherOnline = 20;
+        //   1..4  source N is selected
+        public const uint SourceFeedbackBase = 1;
+        public const uint SwitcherOnline = 20;   // Extron USB switcher
+        public const uint LeftVideoOnline = 21;
+        public const uint RightVideoOnline = 22;
 
         // Analog, processor -> panel
-        public const uint CurrentInput = 1;
-        public const uint InputCount = 2;
+        public const uint CurrentUsbInput = 1;
+        public const uint SourceCount = 2;
+        public const uint LeftVideoInput = 3;    // HDMI input on the left monitor (0 = none)
+        public const uint RightVideoInput = 4;
 
         // Serial, processor -> panel
         public const uint StatusText = 1;
         public const uint FirmwareVersion = 2;
-        public const uint InputNameBase = 11;    // input N name = InputNameBase + N - 1
+        public const uint SourceNameBase = 11;   // source N name = SourceNameBase + N - 1
     }
 }

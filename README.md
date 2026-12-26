@@ -1,13 +1,16 @@
 # desk
 
-A SIMPL# Pro program for a Crestron RMC4 and a CH5 (HTML5) TSW-1070 touchpanel that control an
-Extron SW USB series switcher (SW2 USB / SW4 USB) over RS-232.
+A SIMPL# Pro program for a Crestron RMC4 and a CH5 (HTML5) TSW-1070 touchpanel that switch a
+desk between computers: an Extron SW USB series switcher (SW2 USB / SW4 USB) over RS-232 for the
+keyboard and mouse, and two Crestron HD-MD4X1-4K-E HDMI switchers over the network, one per monitor.
+One button sends the USB and both monitors to the same computer.
 
 ```
 src/Desk/        SIMPL# Pro program  -> Desk.cpz
   ControlSystem.cs         site settings, panel wiring
   ExtronSwUsb.cs           COM port driver: select, poll, online tracking
   ExtronSisParser.cs       parses switcher replies (no Crestron deps)
+  HdmiSwitcher.cs          HD-MD4X1-4K-E driver: route, feedback, online tracking
   Joins.cs                 join numbers
 tests/Desk.Tests/  parser unit tests
 ui/                        CH5 touchpanel      -> desk-panel.ch5z
@@ -22,7 +25,15 @@ Edit the constants at the top of `src/Desk/ControlSystem.cs`:
 - `UsbInputCount`: 2 for SW2 USB, 4 for SW4 USB
 - `PanelIpId`: the panel's IP-ID (default 03)
 - `XpanelIpId`: the web XPanel's IP-ID (default 04)
-- `InputNames`: labels shown on the buttons
+- `LeftVideoIpId` / `LeftVideoAddress`, `RightVideoIpId` / `RightVideoAddress`: the two
+  HD-MD4X1-4K-E switchers (defaults: sw01 at 10.3.3.8 on IP-ID 05, sw02 at 10.3.3.9 on IP-ID 06).
+  Set the same IP-ID on each switcher.
+- `Sources`: the computers, with the Extron USB input and the HDMI input (the same on both
+  switchers) each one uses, and the name shown on its button
+
+The monitors follow the USB switcher: selecting an input on the Extron's front panel switches the
+monitors too. The program turns off each HD-MD's auto-switching so it can't change inputs by itself.
+A video switcher that is offline is caught up when it comes back.
 
 The panel class is `Tsw1070`. For another model change it in `InitializeSystem()` (for example
 `Tsw770`, `Ts1070`).
@@ -51,7 +62,8 @@ cd ui && npm install && npm run archive         # -> ui/dist/desk-panel.ch5z
   .ch5z onto the processor, which serves it to browsers. It connects as IP-ID 04
   (`XpanelIpId` in `ControlSystem.cs`, `XPANEL_IP_ID` in `ui/src/xpanel.js`).
 
-Test the RS-232 link from the processor console: `usbselect 2`.
+Test from the processor console: `usbselect 2` selects an Extron USB input (the monitors
+follow), and `desksource 2` switches everything to source 2.
 
 ## Extron SIS commands used
 

@@ -3,17 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-  <title>USB Switcher</title>
+  <title>Desk</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header>
-    <h1>USB Switcher</h1>
-    <div class="conn" id="conn"><span class="dot"></span><span id="connText">Offline</span></div>
+    <h1>Desk</h1>
+    <div class="devices">
+      <div class="conn" id="leftMon" data-label="Left"><span class="dot"></span><span class="text"></span></div>
+      <div class="conn" id="rightMon" data-label="Right"><span class="dot"></span><span class="text"></span></div>
+      <div class="conn" id="conn"><span class="dot"></span><span id="connText">USB: offline</span></div>
+    </div>
   </header>
 
   <main>
-    <p class="label">Send keyboard &amp; mouse to</p>
+    <p class="label">Send keyboard, mouse &amp; monitors to</p>
     <div class="inputs" id="inputs"><!-- buttons are built in app.js from the input count --></div>
   </main>
 
