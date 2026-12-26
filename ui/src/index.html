@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>USB Switcher</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>USB Switcher</h1>
+    <div class="conn" id="conn"><span class="dot"></span><span id="connText">Offline</span></div>
+  </header>
+
+  <main>
+    <p class="label">Send keyboard &amp; mouse to</p>
+    <div class="inputs" id="inputs"><!-- buttons are built in app.js from the input count --></div>
+  </main>
+
+  <footer>
+    <span id="status">Waiting for processor...</span>
+    <span class="actions">
+      <button class="small" id="disconnect">Disconnect</button>
+      <button class="small" id="refresh">Refresh</button>
+    </span>
+    <span class="fw" id="fw"></span>
+  </footer>
+
+  <script src="cr-com-lib.js"></script>
+  <script src="joins.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "desk-panel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CH5 touchpanel for the Extron SW USB switcher",
+  "scripts": {
+    "build": "node build.mjs",
+    "archive": "npm run build && ch5-cli archive -p desk-panel -d dist/www -o dist",
+    "deploy": "npm run archive && ch5-cli deploy -H $PANEL_HOST -t touchscreen -p dist/desk-panel.ch5z",
+    "deploy:xpanel": "npm run archive && ch5-cli deploy -H $PROCESSOR_HOST -t web -p dist/desk-panel.ch5z"
+  },
+  "dependencies": {
+    "@crestron/ch5-crcomlib": "2.21.0"
+  },
+  "devDependencies": {
+    "@crestron/ch5-utilities-cli": "2.19.0"
+  }
+}

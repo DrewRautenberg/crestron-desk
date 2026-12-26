@@ -1,0 +1,67 @@
+:root {
+  --bg: #111418;
+  --surface: #1c2128;
+  --surface-hi: #262d36;
+  --text: #e8ecf1;
+  --muted: #8b95a3;
+  --accent: #2f81f7;
+  --ok: #3fb950;
+  --bad: #f85149;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body { display: flex; flex-direction: column; padding: 4vh 5vw; gap: 4vh; }
+
+header { display: flex; justify-content: space-between; align-items: center; }
+h1 { font-size: 5vh; font-weight: 600; }
+
+.conn { display: flex; align-items: center; gap: 1vh; font-size: 2.6vh; color: var(--muted); }
+.dot { width: 1.6vh; height: 1.6vh; border-radius: 50%; background: var(--bad); }
+.conn.online .dot { background: var(--ok); }
+
+main { flex: 1; display: flex; flex-direction: column; gap: 3vh; }
+.label { font-size: 2.8vh; color: var(--muted); }
+
+.inputs { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 3vw; }
+
+button {
+  font: inherit;
+  color: inherit;
+  border: none;
+  cursor: pointer;
+  transition: background 120ms, transform 80ms;
+}
+button:active { transform: scale(0.97); }
+
+.input {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+  background: var(--surface);
+  border: 0.4vh solid transparent;
+  border-radius: 2.5vh;
+}
+.input .num { font-size: 14vh; font-weight: 700; line-height: 1; color: var(--muted); }
+.input .name { font-size: 3.6vh; }
+.input.selected { background: var(--accent); border-color: #7cb4ff; }
+.input.selected .num { color: #fff; }
+
+body.offline .input { opacity: 0.45; }
+
+footer { display: flex; align-items: center; gap: 3vw; font-size: 2.6vh; color: var(--muted); }
+#status { flex: 1; }
+.actions { display: flex; gap: 1.5vw; }
+.small { background: var(--surface-hi); border-radius: 1.2vh; padding: 1.4vh 2.4vw; font-size: 2.6vh; }
