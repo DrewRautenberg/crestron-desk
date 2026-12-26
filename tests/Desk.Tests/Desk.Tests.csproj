@@ -4,8 +4,10 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The parser has no Crestron dependencies, so it's compiled straight in and tested on any machine. -->
+    <!-- These files have no Crestron dependencies, so they're compiled straight in and tested on any machine. -->
     <Compile Include="../../src/Desk/ExtronSisParser.cs" Link="ExtronSisParser.cs" />
+    <Compile Include="../../src/Desk/DeskRouter.cs" Link="DeskRouter.cs" />
+    <Compile Include="../../src/Desk/Joins.cs" Link="Joins.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />

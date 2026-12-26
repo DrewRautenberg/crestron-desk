@@ -9,7 +9,7 @@ namespace Desk
     /// A Crestron HD-MD4X1-4K-E on the network: routes one of its four HDMI inputs to its output.
     /// The processor connects to the switcher at its IP address, using its IP-ID.
     /// </summary>
-    public sealed class HdmiSwitcher
+    public sealed class HdmiSwitcher : IVideoSwitch
     {
         private readonly HdMd4x14kE _device;
         private int _wantedInput = -1;  // last input asked for (0 = none, -1 = nothing yet); applied when it comes online

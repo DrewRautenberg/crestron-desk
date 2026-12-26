@@ -11,7 +11,7 @@ namespace Desk
     ///   Firmware:      "Q"   ->  "n.nn"
     /// Commands need no terminator. 0! disconnects all inputs.
     /// </summary>
-    public sealed class ExtronSwUsb : IDisposable
+    public sealed class ExtronSwUsb : IUsbSwitch, IDisposable
     {
         private const long PollIntervalMs = 15000;
         private const long OfflineAfterMs = 40000;

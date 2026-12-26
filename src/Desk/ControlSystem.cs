@@ -34,6 +34,7 @@ namespace Desk
         private ExtronSwUsb _switcher;
         private HdmiSwitcher _leftVideo;
         private HdmiSwitcher _rightVideo;
+        private DeskRouter _router;
         private readonly List<BasicTriList> _panels = new List<BasicTriList>();
 
         public ControlSystem() : base()
@@ -56,6 +57,12 @@ namespace Desk
                 SetUpSwitcher();
                 _leftVideo = SetUpVideo("Left monitor switcher", LeftVideoIpId, LeftVideoAddress, Joins.LeftVideoOnline, Joins.LeftVideoInput);
                 _rightVideo = SetUpVideo("Right monitor switcher", RightVideoIpId, RightVideoAddress, Joins.RightVideoOnline, Joins.RightVideoInput);
+                _router = new DeskRouter(Sources, _switcher, _leftVideo, _rightVideo);
+
+                // Start talking to the switchers only once the router exists to handle what they report.
+                _switcher?.Initialize();
+                _leftVideo.Register();
+                _rightVideo.Register();
 
                 // TSW-1070 running the CH5 project. Swap the class for another model, e.g. Tsw770, Ts1070.
                 SetUpPanel(new Tsw1070(PanelIpId, this));
@@ -83,13 +90,12 @@ namespace Desk
             // The monitors follow the USB switcher, so its front-panel buttons switch video too.
             _switcher.InputChanged += usb =>
             {
-                RouteVideoFor(usb);
+                _router.FollowUsb();
                 UpdateSourceFeedback();
             };
             _switcher.OnlineChanged += online => SetBool(Joins.SwitcherOnline, online);
             _switcher.StatusChanged += text => SetString(Joins.StatusText, text);
             _switcher.FirmwareChanged += version => SetString(Joins.FirmwareVersion, version);
-            _switcher.Initialize();
         }
 
         private HdmiSwitcher SetUpVideo(string name, uint ipId, string address, uint onlineJoin, uint inputJoin)
@@ -99,8 +105,8 @@ namespace Desk
             {
                 SetBool(onlineJoin, online);
                 // Catch up with the USB switcher if it changed while this one was offline.
-                if (online && _switcher != null)
-                    RouteVideoFor(_switcher.CurrentInput);   // does nothing until the Extron has replied
+                if (online)
+                    _router.FollowUsb();
                 UpdateSourceFeedback();
             };
             video.InputChanged += input =>
@@ -108,7 +114,6 @@ namespace Desk
                 SetUShort(inputJoin, (ushort)input);
                 UpdateSourceFeedback();
             };
-            video.Register();
             return video;
         }
 
@@ -121,61 +126,6 @@ namespace Desk
                 ErrorLog.Error("Panel at IP-ID {0:X2} did not register: {1}", panel.ID, panel.RegistrationFailureReason);
             else
                 _panels.Add(panel);
-        }
-
-        /// <summary>Send the USB and both monitors to a source (1-based).</summary>
-        private void SelectSource(int number)
-        {
-            if (number < 1 || number > Sources.Length)
-                return;
-            var source = Sources[number - 1];
-            RouteVideo(source.HdmiInput);
-            _switcher?.SelectInput(source.UsbInput);
-        }
-
-        /// <summary>Unroute the USB and both monitors.</summary>
-        private void SelectNone()
-        {
-            RouteVideo(0);
-            _switcher?.SelectInput(0);
-        }
-
-        private void RouteVideo(int hdmiInput)
-        {
-            _leftVideo?.SelectInput(hdmiInput);
-            _rightVideo?.SelectInput(hdmiInput);
-        }
-
-        /// <summary>Make the monitors match the USB switcher's input.</summary>
-        private void RouteVideoFor(int usbInput)
-        {
-            if (_switcher == null || !_switcher.InputKnown)
-                return;     // not heard from the Extron yet: its input is only a default
-            if (usbInput == 0)
-            {
-                RouteVideo(0);
-                return;
-            }
-            var source = FindSourceByUsb(usbInput);
-            if (source != null)
-                RouteVideo(source.HdmiInput);
-            // an input no source uses: leave the monitors alone
-        }
-
-        private static Source FindSourceByHdmi(int hdmiInput)
-        {
-            foreach (var source in Sources)
-                if (source.HdmiInput == hdmiInput)
-                    return source;
-            return null;
-        }
-
-        private static Source FindSourceByUsb(int usbInput)
-        {
-            foreach (var source in Sources)
-                if (source.UsbInput == usbInput)
-                    return source;
-            return null;
         }
 
         private void OnPanelOnline(GenericBase device, OnlineOfflineEventArgs args)
@@ -191,28 +141,16 @@ namespace Desk
                 return;
 
             uint join = args.Sig.Number;
-            if (join >= Joins.SourceSelectBase && join < Joins.SourceSelectBase + Sources.Length)
-                SelectSource((int)(join - Joins.SourceSelectBase + 1));
+            if (Joins.TrySource(join, Sources.Length, out int source))
+                _router.SelectSource(source);
             else if (join == Joins.None)
-                SelectNone();
+                _router.SelectNone();
             else if (join == Joins.Refresh)
                 _switcher?.Refresh();
-            else if (ManualVideoInput(join, Joins.LeftVideoSelectBase, Joins.LeftVideoNone, out int left))
+            else if (Joins.TryManualVideo(join, Joins.LeftVideoSelectBase, Joins.LeftVideoNone, out int left))
                 _leftVideo?.SelectInput(left);
-            else if (ManualVideoInput(join, Joins.RightVideoSelectBase, Joins.RightVideoNone, out int right))
+            else if (Joins.TryManualVideo(join, Joins.RightVideoSelectBase, Joins.RightVideoNone, out int right))
                 _rightVideo?.SelectInput(right);
-        }
-
-        /// <summary>Is this join a manual video button? Gives the HDMI input it asks for (0 = none).</summary>
-        private static bool ManualVideoInput(uint join, uint selectBase, uint noneJoin, out int input)
-        {
-            input = 0;
-            if (join == noneJoin)
-                return true;
-            if (join < selectBase || join >= selectBase + Joins.VideoInputCount)
-                return false;
-            input = (int)(join - selectBase + 1);
-            return true;
         }
 
         /// <summary>Send everything the panels show, for when one comes online after the switchers did.</summary>
@@ -222,7 +160,7 @@ namespace Desk
             for (int i = 0; i < Sources.Length; i++)
                 SetString(Joins.SourceNameBase + (uint)i, Sources[i].Name);
             for (int n = 1; n <= Joins.VideoInputCount; n++)
-                SetString(Joins.HdmiInputNameBase + (uint)(n - 1), FindSourceByHdmi(n)?.Name ?? "");
+                SetString(Joins.HdmiInputNameBase + (uint)(n - 1), _router.FindSourceByHdmi(n)?.Name ?? "");
 
             PushVideo(_leftVideo, Joins.LeftVideoOnline, Joins.LeftVideoInput);
             PushVideo(_rightVideo, Joins.RightVideoOnline, Joins.RightVideoInput);
@@ -245,29 +183,14 @@ namespace Desk
             SetUShort(inputJoin, (ushort)(video?.CurrentInput ?? 0));
         }
 
-        /// <summary>
-        /// A source button (or None) is lit when the USB is on it and every monitor switcher that is
-        /// online shows it. An offline video switcher doesn't keep a source from showing.
-        /// </summary>
+        /// <summary>Light the source buttons and None from the router's view of what is routed.</summary>
         private void UpdateSourceFeedback()
         {
-            int usb = _switcher?.CurrentInput ?? 0;
-            SetUShort(Joins.CurrentUsbInput, (ushort)usb);
-            for (int i = 0; i < Sources.Length; i++)
-            {
-                var source = Sources[i];
-                bool selected = usb == source.UsbInput
-                    && ShowsInput(_leftVideo, source.HdmiInput)
-                    && ShowsInput(_rightVideo, source.HdmiInput);
-                SetBool(Joins.SourceFeedbackBase + (uint)i, selected);
-            }
-            bool none = _switcher != null && _switcher.InputKnown && usb == 0
-                && ShowsInput(_leftVideo, 0) && ShowsInput(_rightVideo, 0);
-            SetBool(Joins.NoneFeedback, none);
+            SetUShort(Joins.CurrentUsbInput, (ushort)(_switcher?.CurrentInput ?? 0));
+            for (int n = 1; n <= Sources.Length; n++)
+                SetBool(Joins.SourceFeedbackBase + (uint)(n - 1), _router.IsSourceSelected(n));
+            SetBool(Joins.NoneFeedback, _router.IsNoneSelected);
         }
-
-        private static bool ShowsInput(HdmiSwitcher video, int hdmiInput) =>
-            video == null || !video.IsOnline || video.CurrentInput == hdmiInput;
 
         private void SetBool(uint join, bool value)
         {
@@ -295,9 +218,9 @@ namespace Desk
         private void ConsoleSource(string args)
         {
             if (int.TryParse(args.Trim(), out int number) && number == 0)
-                SelectNone();
+                _router.SelectNone();
             else if (number >= 1 && number <= Sources.Length)
-                SelectSource(number);
+                _router.SelectSource(number);
             else
                 CrestronConsole.ConsoleCommandResponse("Usage: desksource <0-{0}> (0 = none)", Sources.Length);
         }
@@ -306,20 +229,6 @@ namespace Desk
         {
             if (status == eProgramStatusEventType.Stopping)
                 _switcher?.Dispose();
-        }
-
-        private sealed class Source
-        {
-            public string Name { get; }
-            public int UsbInput { get; }
-            public int HdmiInput { get; }
-
-            public Source(string name, int usbInput, int hdmiInput)
-            {
-                Name = name;
-                UsbInput = usbInput;
-                HdmiInput = hdmiInput;
-            }
         }
     }
 }

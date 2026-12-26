@@ -36,5 +36,27 @@ namespace Desk
         public const uint FirmwareVersion = 2;
         public const uint SourceNameBase = 11;   // source N name = SourceNameBase + N - 1
         public const uint HdmiInputNameBase = 21; // what HDMI input N is plugged into (both switchers), or ""
+
+        /// <summary>Is this join a source button? Gives the source number (1-based).</summary>
+        public static bool TrySource(uint join, int sourceCount, out int source)
+        {
+            source = 0;
+            if (join < SourceSelectBase || join >= SourceSelectBase + sourceCount)
+                return false;
+            source = (int)(join - SourceSelectBase + 1);
+            return true;
+        }
+
+        /// <summary>Is this join one monitor's manual video button? Gives the HDMI input it asks for (0 = none).</summary>
+        public static bool TryManualVideo(uint join, uint selectBase, uint noneJoin, out int input)
+        {
+            input = 0;
+            if (join == noneJoin)
+                return true;
+            if (join < selectBase || join >= selectBase + VideoInputCount)
+                return false;
+            input = (int)(join - selectBase + 1);
+            return true;
+        }
     }
 }

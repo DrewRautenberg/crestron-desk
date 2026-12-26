@@ -8,11 +8,12 @@ One button sends the USB and both monitors to the same computer.
 ```
 src/Desk/        SIMPL# Pro program  -> Desk.cpz
   ControlSystem.cs         site settings, panel wiring
+  DeskRouter.cs            what to switch: sources, None, monitors following the USB (no Crestron deps)
   ExtronSwUsb.cs           COM port driver: select, poll, online tracking
   ExtronSisParser.cs       parses switcher replies (no Crestron deps)
   HdmiSwitcher.cs          HD-MD4X1-4K-E driver: route, feedback, online tracking
-  Joins.cs                 join numbers
-tests/Desk.Tests/  parser unit tests
+  Joins.cs                 join numbers, and decoding button presses
+tests/Desk.Tests/  unit tests: parser, router, joins (run on any machine)
 ui/                        CH5 touchpanel      -> desk-panel.ch5z
 docs/JOINS.md              join map
 ```
