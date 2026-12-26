@@ -31,8 +31,9 @@ Edit the constants at the top of `src/Desk/ControlSystem.cs`:
 - `Sources`: the computers, with the Extron USB input and the HDMI input (the same on both
   switchers) each one uses, and the name shown on its button
 
-The monitors follow the USB switcher: selecting an input on the Extron's front panel switches the
-monitors too. The program turns off each HD-MD's auto-switching so it can't change inputs by itself.
+The panel's **None** button unroutes the USB and both monitors. The monitors follow the USB
+switcher: selecting an input, or none, on the Extron's front panel switches the monitors too
+(once the Extron has reported its input after startup). The program turns off each HD-MD's auto-switching so it can't change inputs by itself.
 A video switcher that is offline is caught up when it comes back.
 
 The panel class is `Tsw1070`. For another model change it in `InitializeSystem()` (for example
@@ -63,7 +64,7 @@ cd ui && npm install && npm run archive         # -> ui/dist/desk-panel.ch5z
   (`XpanelIpId` in `ControlSystem.cs`, `XPANEL_IP_ID` in `ui/src/xpanel.js`).
 
 Test from the processor console: `usbselect 2` selects an Extron USB input (the monitors
-follow), and `desksource 2` switches everything to source 2.
+follow), and `desksource 2` switches everything to source 2 (`desksource 0` for none).
 
 ## Extron SIS commands used
 

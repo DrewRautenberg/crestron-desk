@@ -8,12 +8,13 @@ namespace Desk
         // Digital, panel -> processor (button presses)
         //   1..4  select source N (USB and both monitors)
         public const uint SourceSelectBase = 1;  // source N press = SourceSelectBase + N - 1
-        public const uint Disconnect = 9;        // USB: send 0! (no input)
+        public const uint None = 9;              // unroute the USB and both monitors
         public const uint Refresh = 10;
 
         // Digital, processor -> panel (feedback)
         //   1..4  source N is selected
         public const uint SourceFeedbackBase = 1;
+        public const uint NoneFeedback = 9;      // USB and every online monitor have nothing routed
         public const uint SwitcherOnline = 20;   // Extron USB switcher
         public const uint LeftVideoOnline = 21;
         public const uint RightVideoOnline = 22;

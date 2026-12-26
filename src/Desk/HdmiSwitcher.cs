@@ -12,7 +12,7 @@ namespace Desk
     public sealed class HdmiSwitcher
     {
         private readonly HdMd4x14kE _device;
-        private int _wantedInput;   // last input asked for; applied when the switcher comes online
+        private int _wantedInput = -1;  // last input asked for (0 = none, -1 = nothing yet); applied when it comes online
 
         public string Name { get; }
         public int CurrentInput { get; private set; }
@@ -59,7 +59,7 @@ namespace Desk
             {
                 // Auto mode would switch inputs by itself when signals come and go.
                 _device.AutoModeOff();
-                if (_wantedInput > 0)
+                if (_wantedInput >= 0)
                     SelectInput(_wantedInput);
                 UpdateCurrentInput();
             }

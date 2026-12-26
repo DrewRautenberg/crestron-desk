@@ -9,7 +9,8 @@ the Extron USB and both monitor switchers to it.
 |---------|-------|------------------|----------------------------------------------------------|
 | Digital | 1–4   | panel → program  | Press: select source N (USB and both monitors)           |
 | Digital | 1–4   | program → panel  | Source N is selected (USB and every online monitor on it) |
-| Digital | 9     | panel → program  | Press: disconnect all USB inputs (`0!`)                  |
+| Digital | 9     | panel → program  | Press: None, unroute the USB (`0!`) and both monitors    |
+| Digital | 9     | program → panel  | None is selected (nothing routed on USB or any online monitor) |
 | Digital | 10    | panel → program  | Press: refresh the USB switcher (query input, firmware)  |
 | Digital | 20    | program → panel  | Extron USB switcher is responding on RS-232              |
 | Digital | 21    | program → panel  | Left monitor switcher (sw01) is online                   |

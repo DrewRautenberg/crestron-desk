@@ -25,6 +25,8 @@ namespace Desk
 
         public int InputCount { get; }
         public int CurrentInput { get; private set; }
+        /// <summary>True once the switcher has reported its input; until then CurrentInput is only a default.</summary>
+        public bool InputKnown { get; private set; }
         public string FirmwareVersion { get; private set; } = "";
         public bool IsOnline => _online;
 
@@ -135,8 +137,9 @@ namespace Desk
             switch (r.Kind)
             {
                 case SisResponseKind.InputSelected:
-                    if (r.Value != CurrentInput)
+                    if (!InputKnown || r.Value != CurrentInput)
                     {
+                        InputKnown = true;
                         CurrentInput = r.Value;
                         InputChanged?.Invoke(CurrentInput);
                     }

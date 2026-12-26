@@ -25,7 +25,16 @@
       inputsEl.appendChild(btn);
       buttons.push(btn);
     }
+    inputsEl.appendChild(noneBtn);   // always last, half width
+    inputsEl.style.gridTemplateColumns = `repeat(${count}, 1fr) 0.5fr`;
   }
+
+  // None: unroute the USB and both monitors.
+  const noneBtn = document.createElement("button");
+  noneBtn.className = "input none";
+  noneBtn.innerHTML = `<span class="num">&times;</span><span class="name">None</span>`;
+  noneBtn.addEventListener("click", () => pulse(J.digital.none));
+  on("b", J.digital.none, (v) => noneBtn.classList.toggle("selected", !!v));
 
   buildButtons(2); // until the processor says otherwise
 
@@ -46,32 +55,50 @@
     });
   }
 
-  on("b", J.digital.switcherOnline, (online) => {
-    document.getElementById("conn").classList.toggle("online", !!online);
-    document.getElementById("connText").textContent = online ? "USB: online" : "USB: offline";
-    document.body.classList.toggle("offline", !online);
-  });
-  // Monitor switchers: online state and which HDMI input each one shows.
-  const monitors = [
-    { el: document.getElementById("leftMon"), online: J.digital.leftVideoOnline, input: J.analog.leftVideoInput },
-    { el: document.getElementById("rightMon"), online: J.digital.rightVideoOnline, input: J.analog.rightVideoInput },
-  ];
-  for (const m of monitors) {
-    const label = m.el.dataset.label;
-    let online = false, input = 0;
-    const draw = () => {
-      m.el.classList.toggle("online", online);
-      m.el.querySelector(".text").textContent =
-        `${label}: ${online ? (input ? "HDMI " + input : "no input") : "offline"}`;
-    };
-    on("b", m.online, (v) => { online = !!v; draw(); });
-    on("n", m.input, (v) => { input = v; draw(); });
-    draw();
+  // ---- Device status, shown on the settings screen ----
+  const devices = {
+    usb: { el: document.getElementById("usbDev"), online: false, input: 0, fw: "" },
+    left: { el: document.getElementById("leftDev"), online: false, input: 0 },
+    right: { el: document.getElementById("rightDev"), online: false, input: 0 },
+  };
+
+  function draw() {
+    const usb = devices.usb;
+    usb.el.classList.toggle("online", usb.online);
+    usb.el.querySelector(".dev-detail").textContent = !usb.online ? "Offline"
+      : [usb.input ? "Input " + usb.input : "No input", usb.fw && "FW " + usb.fw].filter(Boolean).join(" · ");
+
+    for (const m of [devices.left, devices.right]) {
+      m.el.classList.toggle("online", m.online);
+      m.el.querySelector(".dev-detail").textContent = !m.online ? "Offline" : m.input ? "HDMI " + m.input : "No input";
+    }
+
+    // Dim the sources without USB, and flag the gear when anything is offline.
+    document.body.classList.toggle("offline", !usb.online);
+    const anyOffline = !usb.online || !devices.left.online || !devices.right.online;
+    document.getElementById("openSettings").classList.toggle("warn", anyOffline);
   }
 
+  on("b", J.digital.switcherOnline, (v) => { devices.usb.online = !!v; draw(); });
+  on("n", J.analog.currentUsbInput, (v) => { devices.usb.input = v; draw(); });
+  on("s", J.serial.firmwareVersion, (v) => { devices.usb.fw = v || ""; draw(); });
+  on("b", J.digital.leftVideoOnline, (v) => { devices.left.online = !!v; draw(); });
+  on("n", J.analog.leftVideoInput, (v) => { devices.left.input = v; draw(); });
+  on("b", J.digital.rightVideoOnline, (v) => { devices.right.online = !!v; draw(); });
+  on("n", J.analog.rightVideoInput, (v) => { devices.right.input = v; draw(); });
   on("s", J.serial.statusText, (t) => { document.getElementById("status").textContent = t; });
-  on("s", J.serial.firmwareVersion, (v) => { document.getElementById("fw").textContent = v ? "FW " + v : ""; });
+  draw();
+
+  // ---- Settings screen ----
+  const settings = document.getElementById("settings");
+  const IDLE_CLOSE_MS = 60000;    // back to the sources if nobody touches the screen
+  let idleTimer;
+  const closeSettings = () => { settings.hidden = true; clearTimeout(idleTimer); };
+  const touched = () => { clearTimeout(idleTimer); idleTimer = setTimeout(closeSettings, IDLE_CLOSE_MS); };
+
+  document.getElementById("openSettings").addEventListener("click", () => { settings.hidden = false; touched(); });
+  document.getElementById("closeSettings").addEventListener("click", closeSettings);
+  settings.addEventListener("click", (e) => { if (e.target === settings) closeSettings(); else touched(); });
 
   document.getElementById("refresh").addEventListener("click", () => pulse(J.digital.refresh));
-  document.getElementById("disconnect").addEventListener("click", () => pulse(J.digital.disconnect));
 })();

@@ -2,7 +2,7 @@
 window.JOINS = {
   digital: {
     sourceSelectBase: 1,  // press: select source N = base + N - 1; feedback: source N selected
-    disconnect: 9,
+    none: 9,              // press: unroute USB and both monitors; feedback: nothing routed
     refresh: 10,
     switcherOnline: 20,   // Extron USB switcher
     leftVideoOnline: 21,

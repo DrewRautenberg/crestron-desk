@@ -9,26 +9,49 @@
 <body>
   <header>
     <h1>Desk</h1>
-    <div class="devices">
-      <div class="conn" id="leftMon" data-label="Left"><span class="dot"></span><span class="text"></span></div>
-      <div class="conn" id="rightMon" data-label="Right"><span class="dot"></span><span class="text"></span></div>
-      <div class="conn" id="conn"><span class="dot"></span><span id="connText">USB: offline</span></div>
-    </div>
+    <button class="gear" id="openSettings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+      <span class="alert" aria-hidden="true"></span>
+    </button>
   </header>
 
   <main>
     <p class="label">Send keyboard, mouse &amp; monitors to</p>
-    <div class="inputs" id="inputs"><!-- buttons are built in app.js from the input count --></div>
+    <div class="inputs" id="inputs"><!-- buttons are built in app.js from the source count --></div>
   </main>
 
-  <footer>
-    <span id="status">Waiting for processor...</span>
-    <span class="actions">
-      <button class="small" id="disconnect">Disconnect</button>
-      <button class="small" id="refresh">Refresh</button>
-    </span>
-    <span class="fw" id="fw"></span>
-  </footer>
+  <div class="settings" id="settings" hidden>
+    <div class="sheet" role="dialog" aria-labelledby="settingsTitle">
+      <header>
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="small" id="closeSettings">Done</button>
+      </header>
+
+      <ul class="devices">
+        <li class="device" id="usbDev">
+          <span class="dot"></span>
+          <span class="dev-name">USB switcher</span>
+          <span class="dev-detail"></span>
+        </li>
+        <li class="device" id="leftDev">
+          <span class="dot"></span>
+          <span class="dev-name">Left monitor (sw01)</span>
+          <span class="dev-detail"></span>
+        </li>
+        <li class="device" id="rightDev">
+          <span class="dot"></span>
+          <span class="dev-name">Right monitor (sw02)</span>
+          <span class="dev-detail"></span>
+        </li>
+      </ul>
+
+      <p class="status" id="status">Waiting for processor...</p>
+
+      <div class="actions">
+        <button class="small" id="refresh">Refresh USB</button>
+      </div>
+    </div>
+  </div>
 
   <script src="webxpanel.js"></script>
   <script src="xpanel.js"></script>
