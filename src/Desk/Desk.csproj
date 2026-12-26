@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- 4-Series processors run .NET Framework 4.7.2 programs -->
-    <TargetFramework>net472</TargetFramework>
+    <!-- 4-Series processors run .NET 8 programs on current firmware -->
+    <TargetFramework>net8.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <RootNamespace>Desk</RootNamespace>
     <AssemblyName>Desk</AssemblyName>
@@ -12,8 +12,6 @@
   <ItemGroup>
     <!-- Crestron's SDK: references plus the build targets that package the .cpz -->
     <PackageReference Include="Crestron.SimplSharp.SDK.Program" Version="2.22.59" />
-    <!-- lets net472 compile on machines without .NET Framework installed (Mac/Linux) -->
-    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>
