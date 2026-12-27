@@ -71,15 +71,16 @@ button:active { transform: scale(0.97); }
 
 body.offline .input { opacity: 0.45; }
 
-/* ---- Gear button (top right) ---- */
-.gear {
+/* ---- Lights and settings buttons (top right) ---- */
+.actions { display: flex; gap: 2vw; }
+.round {
   position: relative;
   width: 8vh; height: 8vh;
   display: grid; place-items: center;
   background: var(--surface);
   border-radius: 50%;
 }
-.gear svg { width: 4.6vh; height: 4.6vh; fill: var(--muted); }
+.round svg { width: 4.6vh; height: 4.6vh; fill: var(--muted); }
 .gear .alert {
   position: absolute; top: 0.8vh; right: 0.8vh;
   width: 1.8vh; height: 1.8vh; border-radius: 50%;
@@ -89,15 +90,15 @@ body.offline .input { opacity: 0.45; }
 }
 .gear.warn .alert { display: block; }
 
-/* ---- Settings page (full screen, over the sources) ---- */
-.settings {
+/* ---- Lights and settings pages (full screen, over the sources) ---- */
+.page {
   position: fixed; inset: 0;
   background: var(--bg);
   padding: 4vh 5vw;
-  display: flex; flex-direction: column; gap: 2.6vh;
+  display: flex; flex-direction: column; gap: 2vh;
 }
-.settings[hidden] { display: none; }
-.settings > header { justify-content: flex-start; gap: 3vw; }
+.page[hidden] { display: none; }
+.page > header { justify-content: flex-start; gap: 3vw; }
 .back {
   background: var(--surface); border-radius: 1.2vh;
   padding: 1.6vh 2.4vw; font-size: 3vh;
@@ -156,3 +157,25 @@ body.offline .input { opacity: 0.45; }
 .toggle.on .knob { background: var(--accent); }
 .toggle.on .knob::after { transform: translateX(4vh); background: #fff; }
 .small { background: var(--surface-hi); border-radius: 1.2vh; padding: 1.4vh 2.4vw; font-size: 2.6vh; }
+
+/* ---- Lights page ---- */
+.scenes { flex: 1; display: grid; gap: 2.4vw; grid-auto-rows: 1fr; }  /* columns are set in app.js */
+.scene {
+  background: var(--surface);
+  border: 0.4vh solid transparent;
+  border-radius: 2.5vh;
+  font-size: 4vh;
+}
+.scene.selected { background: var(--accent); border-color: #7cb4ff; }
+.scene.pending { border-color: var(--muted); }
+.scenes.offline .scene { opacity: 0.45; }
+
+/* ---- XPanel sign-in prompt (browser only) ---- */
+.signin {
+  position: fixed; inset: 0; z-index: 10;
+  background: rgba(17, 20, 24, 0.94);
+  display: grid; place-items: center;
+}
+.signin .panel { max-width: 60vw; align-items: flex-start; gap: 3vh; padding: 4vh 4vw; }
+.signin .status { font-size: 2.8vh; line-height: 1.4; }
+.signin button { font-size: 3vh; padding: 1.8vh 4vw; background: var(--accent); }

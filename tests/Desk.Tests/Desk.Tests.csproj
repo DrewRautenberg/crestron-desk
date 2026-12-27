@@ -8,6 +8,7 @@
     <Compile Include="../../src/Desk/ExtronSisParser.cs" Link="ExtronSisParser.cs" />
     <Compile Include="../../src/Desk/DeskRouter.cs" Link="DeskRouter.cs" />
     <Compile Include="../../src/Desk/Joins.cs" Link="Joins.cs" />
+    <Compile Include="../../src/Desk/HomeAssistant.cs" Link="HomeAssistant.cs" />
     <Compile Include="../../src/Desk/SignalWatcher.cs" Link="SignalWatcher.cs" />
   </ItemGroup>
   <ItemGroup>

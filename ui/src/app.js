@@ -59,6 +59,52 @@
     });
   }
 
+  // ---- Lights page: Home Assistant scenes ----
+  const MAX_SCENES = 8;
+  const scenesEl = document.getElementById("scenes");
+  const sceneButtons = [];
+  let activeScene = 0;
+  const PENDING_MS = 4000;   // how long a pressed scene shows as pending without a reply
+
+  function buildScenes(count) {
+    scenesEl.innerHTML = "";
+    sceneButtons.length = 0;
+    for (let n = 1; n <= count; n++) {
+      const btn = document.createElement("button");
+      btn.className = "scene";
+      btn.textContent = "Scene " + n;
+      btn.addEventListener("click", () => {
+        btn.classList.add("pending");
+        clearTimeout(btn.pendingTimer);
+        btn.pendingTimer = setTimeout(() => btn.classList.remove("pending"), PENDING_MS);
+        pulse(J.digital.sceneSelectBase + n - 1);
+      });
+      scenesEl.appendChild(btn);
+      sceneButtons.push(btn);
+    }
+    scenesEl.style.gridTemplateColumns = `repeat(${Math.min(count, count > 4 ? 3 : 4)}, 1fr)`;
+    drawScenes();
+  }
+
+  function drawScenes() {
+    sceneButtons.forEach((btn, i) => {
+      const lit = i + 1 === activeScene;
+      btn.classList.toggle("selected", lit);
+      if (lit) { btn.classList.remove("pending"); clearTimeout(btn.pendingTimer); }
+    });
+  }
+
+  on("n", J.analog.sceneCount, (count) => {
+    if (count >= 0 && count <= MAX_SCENES && count !== sceneButtons.length) buildScenes(count);
+  });
+  on("n", J.analog.activeScene, (n) => { activeScene = n; drawScenes(); });
+  for (let n = 1; n <= MAX_SCENES; n++) {
+    on("s", J.serial.sceneNameBase + n - 1, (name) => {
+      const btn = sceneButtons[n - 1];
+      if (btn && name) btn.textContent = name;
+    });
+  }
+
   // ---- Settings page: device status and manual video routing ----
   const VIDEO_INPUTS = 4;   // HD-MD4X1-4K-E
   const usb = { el: document.getElementById("usbDev"), online: false, input: 0, fw: "" };
@@ -96,6 +142,8 @@
     });
   }
 
+  const ha = { el: document.getElementById("haDev"), online: false };
+
   function draw() {
     usb.el.classList.toggle("online", usb.online);
     usb.el.querySelector(".dev-detail").textContent = !usb.online ? "Offline"
@@ -110,9 +158,13 @@
       }
     }
 
+    ha.el.classList.toggle("online", ha.online);
+    ha.el.querySelector(".dev-detail").textContent = ha.online ? "Connected" : "Offline";
+    scenesEl.classList.toggle("offline", !ha.online);
+
     // Dim the sources without USB, and flag the gear when anything is offline.
     document.body.classList.toggle("offline", !usb.online);
-    const anyOffline = !usb.online || monitors.some((m) => !m.online);
+    const anyOffline = !usb.online || !ha.online || monitors.some((m) => !m.online);
     document.getElementById("openSettings").classList.toggle("warn", anyOffline);
   }
 
@@ -124,18 +176,24 @@
     on("n", m.joins.input, (v) => { m.input = v; draw(); });
   }
   on("s", J.serial.statusText, (t) => { document.getElementById("status").textContent = t; });
+  on("b", J.digital.homeAssistantOnline, (v) => { ha.online = !!v; draw(); });
+  on("s", J.serial.homeAssistantStatus, (t) => { document.getElementById("haStatus").textContent = t || ""; });
   draw();
 
-  // ---- Opening and closing settings ----
-  const settings = document.getElementById("settings");
+  // ---- Opening and closing the lights and settings pages ----
+  const pages = [document.getElementById("lights"), document.getElementById("settings")];
   const IDLE_CLOSE_MS = 60000;    // back to the sources if nobody touches the screen
   let idleTimer;
-  const closeSettings = () => { settings.hidden = true; clearTimeout(idleTimer); };
-  const touched = () => { clearTimeout(idleTimer); idleTimer = setTimeout(closeSettings, IDLE_CLOSE_MS); };
+  const closePages = () => { for (const p of pages) p.hidden = true; clearTimeout(idleTimer); };
+  const touched = () => { clearTimeout(idleTimer); idleTimer = setTimeout(closePages, IDLE_CLOSE_MS); };
+  const openPage = (page) => { closePages(); page.hidden = false; touched(); };
 
-  document.getElementById("openSettings").addEventListener("click", () => { settings.hidden = false; touched(); });
-  document.getElementById("closeSettings").addEventListener("click", closeSettings);
-  settings.addEventListener("click", touched);
+  document.getElementById("openLights").addEventListener("click", () => openPage(pages[0]));
+  document.getElementById("openSettings").addEventListener("click", () => openPage(pages[1]));
+  for (const p of pages) {
+    p.querySelector(".back").addEventListener("click", closePages);
+    p.addEventListener("click", touched);
+  }
 
   document.getElementById("refresh").addEventListener("click", () => pulse(J.digital.refresh));
 

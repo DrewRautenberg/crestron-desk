@@ -9,10 +9,15 @@
 <body>
   <header>
     <h1>Desk</h1>
-    <button class="gear" id="openSettings" aria-label="Settings">
+    <div class="actions">
+    <button class="round" id="openLights" aria-label="Lights">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21.5h6v-1.5H9zM12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2z"/></svg>
+    </button>
+    <button class="round gear" id="openSettings" aria-label="Settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
       <span class="alert" aria-hidden="true"></span>
     </button>
+    </div>
   </header>
 
   <main>
@@ -20,9 +25,18 @@
     <div class="inputs" id="inputs"><!-- buttons are built in app.js from the source count --></div>
   </main>
 
-  <section class="settings" id="settings" hidden aria-labelledby="settingsTitle">
+  <section class="page" id="lights" hidden aria-labelledby="lightsTitle">
     <header>
-      <button class="back" id="closeSettings" aria-label="Back">&lsaquo; Back</button>
+      <button class="back" aria-label="Back">&lsaquo; Back</button>
+      <h1 id="lightsTitle">Lights</h1>
+    </header>
+    <div class="scenes" id="scenes"><!-- built in app.js from the scene count --></div>
+    <p class="status" id="haStatus">Waiting for Home Assistant...</p>
+  </section>
+
+  <section class="page" id="settings" hidden aria-labelledby="settingsTitle">
+    <header>
+      <button class="back" aria-label="Back">&lsaquo; Back</button>
       <h1 id="settingsTitle">Settings</h1>
     </header>
 
@@ -60,6 +74,14 @@
         <button class="small" id="refresh">Refresh</button>
       </div>
       <p class="status" id="status">Waiting for processor...</p>
+    </div>
+
+    <div class="panel">
+      <div class="row" id="haDev">
+        <span class="dot"></span>
+        <span class="dev-name">Home Assistant <span class="muted">lighting scenes</span></span>
+        <span class="dev-detail"></span>
+      </div>
     </div>
   </section>
 

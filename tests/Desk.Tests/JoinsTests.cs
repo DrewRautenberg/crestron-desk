@@ -23,6 +23,24 @@ public class JoinsTests
     }
 
     [Theory]
+    [InlineData(61u, 1)]
+    [InlineData(66u, 6)]
+    public void Scene_buttons_map_to_scene_numbers(uint join, int expected)
+    {
+        Assert.True(Joins.TryScene(join, sceneCount: 6, out int scene));
+        Assert.Equal(expected, scene);
+    }
+
+    [Theory]
+    [InlineData(60u)]
+    [InlineData(67u)]    // a seventh button, with only six scenes
+    [InlineData(1u)]
+    public void Other_joins_are_not_scene_buttons(uint join)
+    {
+        Assert.False(Joins.TryScene(join, sceneCount: 6, out _));
+    }
+
+    [Theory]
     [InlineData(31u, 1)]
     [InlineData(34u, 4)]
     [InlineData(35u, 0)]   // None
@@ -70,5 +88,6 @@ public class JoinsTests
         for (uint n = 0; n < Joins.VideoInputCount; n++) Claim(Joins.RightVideoSelectBase + n, "right video");
         Claim(Joins.RightVideoNone, "right none");
         Claim(Joins.AutoSwitchToggle, "auto-switch toggle");
+        for (uint n = 0; n < Joins.MaxScenes; n++) Claim(Joins.SceneSelectBase + n, "scene");
     }
 }

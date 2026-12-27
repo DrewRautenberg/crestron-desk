@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using Crestron.SimplSharp;
 using Crestron.SimplSharpPro;
 using Crestron.SimplSharpPro.CrestronThread;
@@ -32,6 +33,21 @@ namespace Desk
             new Source("Desktop", usbInput: 1, hdmiInput: 1),
             new Source("Laptop dock", usbInput: 2, hdmiInput: 2, autoSelect: true),
         };
+
+        // Home Assistant, for the lighting page. Its token is not kept here: set it on the
+        // processor with the hatoken console command, which saves it in the user folder.
+        private const string HomeAssistantUrl = "http://10.3.1.10:8123";
+        private const int HomeAssistantPollMs = 30000;   // how often to check which scene is on
+        // One button per scene, at most 8.
+        private static readonly Scene[] Scenes =
+        {
+            new Scene("Home", "scene.home"),
+            new Scene("Away", "scene.away"),
+            new Scene("Goodnight", "scene.goodnight"),
+            new Scene("Chill", "scene.chill"),
+            new Scene("Living area on", "scene.living_area_on"),
+            new Scene("Living area off", "scene.living_area_off"),
+        };
         // ------------------------------------------------------------
 
         private ExtronSwUsb _switcher;
@@ -39,6 +55,8 @@ namespace Desk
         private HdmiSwitcher _rightVideo;
         private DeskRouter _router;
         private SignalWatcher _signals;
+        private HomeAssistant _homeAssistant;
+        private CTimer _homeAssistantPoll;
         private readonly List<BasicTriList> _panels = new List<BasicTriList>();
 
         public ControlSystem() : base()
@@ -70,17 +88,42 @@ namespace Desk
                 _leftVideo.Register();
                 _rightVideo.Register();
 
+                ErrorLog.Notice("Desk settings folder: {0} ({1})", Path.GetDirectoryName(TokenPath),
+                    System.IO.Directory.Exists(Path.GetDirectoryName(TokenPath)) ? "exists" : "missing");
+                _homeAssistant = new HomeAssistant(HomeAssistantUrl, Scenes, LoadToken());
+                _homeAssistant.Changed += PushLights;
+                _homeAssistantPoll = new CTimer(_ => RefreshLights(), null, 0, HomeAssistantPollMs);
+
                 // TSW-1070 running the CH5 project. Swap the class for another model, e.g. Tsw770, Ts1070.
                 SetUpPanel(new Tsw1070(PanelIpId, this));
                 // The same CH5 project opened in a browser from the processor.
                 SetUpPanel(new XpanelForHtml5(XpanelIpId, this));
 
-                CrestronConsole.AddNewConsoleCommand(ConsoleSelect, "usbselect", "Select an Extron USB input (the monitors follow): usbselect <0-4>", ConsoleAccessLevelEnum.AccessOperator);
-                CrestronConsole.AddNewConsoleCommand(ConsoleSource, "desksource", "Switch USB and both monitors to a source, or 0 for none: desksource <0-" + Sources.Length + ">", ConsoleAccessLevelEnum.AccessOperator);
+                // Help text must be at most 79 bytes, or the processor refuses the command.
+                AddConsoleCommand(ConsoleSelect, "usbselect", "Select an Extron USB input (monitors follow): usbselect <0-4>", ConsoleAccessLevelEnum.AccessOperator);
+                AddConsoleCommand(ConsoleSource, "desksource", "Switch USB and monitors to a source, 0 for none: desksource <0-" + Sources.Length + ">", ConsoleAccessLevelEnum.AccessOperator);
+                AddConsoleCommand(ConsoleHaTest, "hatest", "Test the connection to Home Assistant: hatest", ConsoleAccessLevelEnum.AccessOperator);
+                AddConsoleCommand(ConsoleToken, "hatoken", "Home Assistant token: hatoken <token> | reload | clear", ConsoleAccessLevelEnum.AccessAdministrator);
             }
             catch (Exception e)
             {
                 ErrorLog.Error("Error in InitializeSystem: {0}", e.Message);
+            }
+        }
+
+        /// <summary>Add a console command, logging a failure instead of stopping the commands after it.</summary>
+        private static void AddConsoleCommand(SimplSharpProConsoleCmdFunction handler, string name, string help, ConsoleAccessLevelEnum access)
+        {
+            try
+            {
+                if (CrestronConsole.AddNewConsoleCommand(handler, name, help, access))
+                    ErrorLog.Notice("Added console command {0}", name);
+                else
+                    ErrorLog.Error("The processor refused console command {0}", name);
+            }
+            catch (Exception e)
+            {
+                ErrorLog.Error("Could not add console command {0}: {1}", name, e.Message);
             }
         }
 
@@ -158,6 +201,8 @@ namespace Desk
                 _switcher?.Refresh();
             else if (join == Joins.AutoSwitchToggle)
                 SetAutoSwitch(!_router.AutoSwitch);
+            else if (Joins.TryScene(join, Scenes.Length, out int scene))
+                ActivateScene(scene);
             else if (Joins.TryManualVideo(join, Joins.LeftVideoSelectBase, Joins.LeftVideoNone, out int left))
                 _leftVideo?.SelectInput(left);
             else if (Joins.TryManualVideo(join, Joins.RightVideoSelectBase, Joins.RightVideoNone, out int right))
@@ -172,6 +217,11 @@ namespace Desk
                 SetString(Joins.SourceNameBase + (uint)i, Sources[i].Name);
             for (int n = 1; n <= Joins.VideoInputCount; n++)
                 SetString(Joins.HdmiInputNameBase + (uint)(n - 1), _router.FindSourceByHdmi(n)?.Name ?? "");
+
+            SetUShort(Joins.SceneCount, (ushort)Scenes.Length);
+            for (int i = 0; i < Scenes.Length; i++)
+                SetString(Joins.SceneNameBase + (uint)i, Scenes[i].Name);
+            PushLights();
 
             SetBool(Joins.AutoSwitchOn, _router.AutoSwitch);
             PushSignals();
@@ -216,10 +266,17 @@ namespace Desk
             SaveAutoSwitch(on);
         }
 
-        // The setting is kept in a file in the processor's user folder, one per program slot, so it survives restarts.
-        private static string SettingsPath =>
-            Path.Combine(Crestron.SimplSharp.CrestronIO.Directory.GetApplicationRootDirectory(), "user",
-                $"desk-slot{InitialParametersClass.ApplicationNumber}-autoswitch.txt");
+        // Settings are kept in files in the processor's user folder (/user, the same folder SFTP shows),
+        // one per program slot, so they survive restarts and program loads.
+        private static string UserFile(string name)
+        {
+            // Empty on 4-Series, where the program's own folder is the working directory.
+            string root = Crestron.SimplSharp.CrestronIO.Directory.GetApplicationRootDirectory();
+            return Path.Combine(string.IsNullOrEmpty(root) ? "/" : root, "user",
+                $"desk-slot{InitialParametersClass.ApplicationNumber}-{name}.txt");
+        }
+
+        private static string SettingsPath => UserFile("autoswitch");
 
         private static bool LoadAutoSwitch()
         {
@@ -244,6 +301,126 @@ namespace Desk
             {
                 ErrorLog.Warn("Could not save {0}: {1}", SettingsPath, e.Message);
             }
+        }
+
+        // ---- Lighting scenes, through Home Assistant ----
+
+        private void ActivateScene(int scene)
+        {
+            Task.Run(async () =>
+            {
+                try
+                {
+                    if (await _homeAssistant.ActivateSceneAsync(scene))
+                        await _homeAssistant.RefreshAsync();
+                }
+                catch (Exception e)
+                {
+                    ErrorLog.Warn("Scene {0} failed: {1}", scene, e.Message);
+                }
+            });
+        }
+
+        private void RefreshLights()
+        {
+            Task.Run(async () =>
+            {
+                // A token file uploaded by SFTP is picked up here, without the console.
+                if (_homeAssistant.Token == null)
+                    _homeAssistant.Token = LoadToken();
+                try { await _homeAssistant.RefreshAsync(); }
+                catch (Exception e) { ErrorLog.Warn("Home Assistant check failed: {0}", e.Message); }
+            });
+        }
+
+        private void PushLights()
+        {
+            if (_homeAssistant == null)
+                return;
+            SetBool(Joins.HomeAssistantOnline, _homeAssistant.IsOnline);
+            SetString(Joins.HomeAssistantStatus, _homeAssistant.Status);
+            SetUShort(Joins.ActiveScene, (ushort)_homeAssistant.ActiveScene);
+        }
+
+        // The token stays on the processor, in its own file; it is never shown on the panel or the console.
+        private static string TokenPath => UserFile("hatoken");
+
+        private static string LoadToken()
+        {
+            try
+            {
+                return File.Exists(TokenPath) ? File.ReadAllText(TokenPath).Trim() : null;
+            }
+            catch (Exception e)
+            {
+                ErrorLog.Warn("Could not read {0}: {1}", TokenPath, e.Message);
+                return null;
+            }
+        }
+
+        /// <summary>Tell a network block apart from an HTTP client problem: a plain TCP connect, then the real request.</summary>
+        private void ConsoleHaTest(string args)
+        {
+            var uri = new Uri(HomeAssistantUrl);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                using (var tcp = new System.Net.Sockets.TcpClient())
+                {
+                    var connect = tcp.ConnectAsync(uri.Host, uri.Port);
+                    bool done = connect.Wait(TimeSpan.FromSeconds(5));
+                    CrestronConsole.ConsoleCommandResponse(done
+                        ? "TCP {0}:{1}: connected in {2} ms\r\n"
+                        : "TCP {0}:{1}: no answer in 5 s (blocked or dropped on the way)\r\n",
+                        uri.Host, uri.Port, watch.ElapsedMilliseconds);
+                }
+            }
+            catch (Exception e)
+            {
+                var inner = e is AggregateException a && a.InnerException != null ? a.InnerException : e;
+                CrestronConsole.ConsoleCommandResponse("TCP {0}:{1}: failed after {2} ms: {3}\r\n", uri.Host, uri.Port, watch.ElapsedMilliseconds, inner.Message);
+            }
+
+            watch.Restart();
+            Task.Run(() => _homeAssistant.RefreshAsync()).Wait(TimeSpan.FromSeconds(15));
+            CrestronConsole.ConsoleCommandResponse("HTTP: {0} ({1} ms): {2}\r\n",
+                _homeAssistant.IsOnline ? "ok" : "failed", watch.ElapsedMilliseconds, _homeAssistant.Status);
+        }
+
+        private void ConsoleToken(string args)
+        {
+            string arg = args.Trim();
+            try
+            {
+                if (arg.Length == 0)
+                {
+                    CrestronConsole.ConsoleCommandResponse(_homeAssistant.Token == null ? "No token set" : "A token is set");
+                    return;
+                }
+                if (arg.Equals("clear", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (File.Exists(TokenPath)) File.Delete(TokenPath);
+                    _homeAssistant.Token = null;
+                    CrestronConsole.ConsoleCommandResponse("Token cleared");
+                }
+                else if (arg.Equals("reload", StringComparison.OrdinalIgnoreCase))
+                {
+                    _homeAssistant.Token = LoadToken();
+                    CrestronConsole.ConsoleCommandResponse(_homeAssistant.Token == null ? "No token in " + TokenPath : "Token loaded");
+                }
+                else
+                {
+                    File.WriteAllText(TokenPath, arg);
+                    _homeAssistant.Token = arg;
+                    CrestronConsole.ConsoleCommandResponse("Token saved");
+                }
+            }
+            catch (Exception e)
+            {
+                CrestronConsole.ConsoleCommandResponse("Could not save the token: {0}", e.Message);
+                return;
+            }
+            RefreshLights();
         }
 
         /// <summary>SignalWatcher's timers, on Crestron's CTimer.</summary>
@@ -310,7 +487,12 @@ namespace Desk
         private void OnProgramStatus(eProgramStatusEventType status)
         {
             if (status == eProgramStatusEventType.Stopping)
+            {
                 _switcher?.Dispose();
+                _homeAssistantPoll?.Stop();
+                _homeAssistantPoll?.Dispose();
+                _homeAssistant?.Dispose();
+            }
         }
     }
 }

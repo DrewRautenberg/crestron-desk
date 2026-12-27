@@ -3,7 +3,8 @@
 A SIMPL# Pro program for a Crestron RMC4 and a CH5 (HTML5) TSW-1070 touchpanel that switch a
 desk between computers: an Extron SW USB series switcher (SW2 USB / SW4 USB) over RS-232 for the
 keyboard and mouse, and two Crestron HD-MD4X1-4K-E HDMI switchers over the network, one per monitor.
-One button sends the USB and both monitors to the same computer.
+One button sends the USB and both monitors to the same computer. A lighting page turns on
+Home Assistant scenes.
 
 ```
 src/Desk/        SIMPL# Pro program  -> Desk.cpz
@@ -13,8 +14,9 @@ src/Desk/        SIMPL# Pro program  -> Desk.cpz
   ExtronSwUsb.cs           COM port driver: select, poll, online tracking
   ExtronSisParser.cs       parses switcher replies (no Crestron deps)
   HdmiSwitcher.cs          HD-MD4X1-4K-E driver: route, feedback, online tracking
+  HomeAssistant.cs         turns on Home Assistant scenes over its REST API (no Crestron deps)
   Joins.cs                 join numbers, and decoding button presses
-tests/Desk.Tests/  unit tests: parser, router, signal watcher, joins (run on any machine)
+tests/Desk.Tests/  unit tests: parser, router, signal watcher, Home Assistant, joins (run on any machine)
 ui/                        CH5 touchpanel      -> desk-panel.ch5z
 docs/JOINS.md              join map
 ```
@@ -33,6 +35,19 @@ Edit the constants at the top of `src/Desk/ControlSystem.cs`:
 - `Sources`: the computers, with the Extron USB input and the HDMI input (the same on both
   switchers) each one uses, and the name shown on its button. `autoSelect: true` (set on the
   laptop dock) switches the desk to that source when its video signal appears.
+- `HomeAssistantUrl`: Home Assistant's local address (default `http://10.3.1.10:8123`)
+- `Scenes`: the scenes on the lighting page, at most 8: the name shown and the scene's entity ID.
+
+**Lighting.** The bulb in the panel's top right opens a page with one button per scene. The lit
+button is the listed scene turned on most recently, from anywhere: the program checks Home
+Assistant every 30 s and right after a press. It needs a long-lived access token (in Home
+Assistant: your profile, Security, Long-lived access tokens). The token is not in this repo; set
+it on the processor console with `hatoken <token>`, which saves it in the processor's `user`
+folder. Or upload it by SFTP as `user/desk-slot1-hatoken.txt` (for program slot 1): the
+program picks it up within 30 s. `hatest` on the console checks the connection: a plain TCP connect to
+Home Assistant, then a real request. If TCP gets no answer, something on the network or on the
+Home Assistant host (a firewall such as `ufw`) is dropping the processor's traffic to port 8123. `hatoken` alone says
+whether one is set, and `hatoken clear` removes it.
 
 The gear in the panel's top right opens a settings page with each device's status and manual
 video routing: any HDMI input, or none, on either monitor. A manual route stays until the next
@@ -77,6 +92,9 @@ cd ui && npm install && npm run archive         # -> ui/dist/desk-panel.ch5z
 - Web XPanel: `PROCESSOR_HOST=<processor ip> npm run deploy:xpanel` (in `ui/`) loads the same
   .ch5z onto the processor, which serves it to browsers. It connects as IP-ID 04
   (`XpanelIpId` in `ControlSystem.cs`, `XPANEL_IP_ID` in `ui/src/xpanel.js`).
+  If the processor has authentication on, the browser must be signed in to it. When it isn't, or
+  its sign-in has expired, the XPanel shows a sign-in prompt that opens the processor's login page
+  in a new tab, and reconnects when you come back to it.
 
 Test from the processor console: `usbselect 2` selects an Extron USB input (the monitors
 follow), and `desksource 2` switches everything to source 2 (`desksource 0` for none).
