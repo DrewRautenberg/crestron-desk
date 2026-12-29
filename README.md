@@ -77,7 +77,7 @@ ground → ground. Check the pinout of the switcher's captive-screw connector in
 ## Build
 
 ```sh
-dotnet build src/Desk -c Release        # -> src/Desk/bin/Release/net8.0/Desk.cpz
+dotnet build src/Desk -c Release        # -> src/Desk/bin/Release/net10.0/Desk.cpz
 dotnet test tests/Desk.Tests
 cd ui && npm install && npm run archive         # -> ui/dist/desk-panel.ch5z
 ```
